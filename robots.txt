@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ahmedtarck10-stack.github.io/Ask-Ramses-/sitemap.xml
