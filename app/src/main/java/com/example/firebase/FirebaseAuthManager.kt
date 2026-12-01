@@ -1,0 +1,155 @@
+package com.example.firebase
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.R
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+sealed interface OAuthAuthorizationOutcome {
+    data class Authorized(val accessToken: String) : OAuthAuthorizationOutcome
+    data class NeedsResolution(val pendingIntent: PendingIntent) : OAuthAuthorizationOutcome
+    data class Failure(val error: Throwable) : OAuthAuthorizationOutcome
+}
+
+class FirebaseAuthManager(private val context: Context) {
+
+    companion object {
+        private const val TAG = "FirebaseAuthManager"
+        const val SCOPE_GENERATIVE_LANGUAGE_RETRIEVER =
+            "https://www.googleapis.com/auth/generative-language.retriever"
+
+        @Volatile
+        private var instance: FirebaseAuthManager? = null
+
+        fun getInstance(context: Context): FirebaseAuthManager {
+            return instance ?: synchronized(this) {
+                val appCtx = context.applicationContext ?: context
+                ensureFirebaseInitialized(appCtx)
+                instance ?: FirebaseAuthManager(appCtx).also { instance = it }
+            }
+        }
+    }
+
+    private val auth: FirebaseAuth by lazy {
+        ensureFirebaseInitialized(context)
+        FirebaseAuth.getInstance()
+    }
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _currentUser = MutableStateFlow<FirebaseUser?>(
+        runCatching { auth.currentUser }.getOrNull()
+    )
+    val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
+
+    // Held strictly in memory (never written to SharedPreferences)
+    private val _oauthAccessToken = MutableStateFlow<String?>(null)
+    val oauthAccessToken: StateFlow<String?> = _oauthAccessToken.asStateFlow()
+
+    private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        val user = firebaseAuth.currentUser
+        _currentUser.value = user
+        if (user == null) {
+            _oauthAccessToken.value = null
+        }
+    }
+
+    init {
+        runCatching { auth.addAuthStateListener(authStateListener) }
+            .onFailure { Log.w(TAG, "AuthStateListener registration deferred: ${it.message}") }
+    }
+
+    fun updateInMemoryOAuthToken(token: String?) {
+        _oauthAccessToken.value = token?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun signInWithGoogle(activity: Activity): Result<FirebaseUser> {
+        return try {
+            val credentialManager = CredentialManager.create(activity)
+            val webClientId = activity.getString(R.string.default_web_client_id)
+
+            val googleOption = GetSignInWithGoogleOption.Builder(webClientId)
+                .build()
+
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build()
+
+            val result = credentialManager.getCredential(activity, request)
+            val credential = result.credential
+            if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                throw IllegalStateException("Unexpected credential type: ${credential.type}")
+            }
+            val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
+            val authResult = auth.signInWithCredential(firebaseCredential).await()
+            val user = authResult.user ?: throw IllegalStateException("Firebase user is null after sign in")
+
+            Result.success(user)
+        } catch (e: GetCredentialCancellationException) {
+            Log.w(TAG, "Sign in cancelled by user: ${e.message}", e)
+            Result.failure(e)
+        } catch (e: Exception) {
+            Log.e(TAG, "Sign in failed with exception", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun authorizeGenerativeLanguageScope(activity: Activity): OAuthAuthorizationOutcome {
+        return OAuthAuthorizationOutcome.Failure(
+            IllegalStateException("Personal Google AI Studio API key is required so each guest uses their own 1.5M daily token quota.")
+        )
+    }
+
+    suspend fun trySilentAuthorizeGenerativeLanguageScope(activity: Activity): String? = null
+
+    fun handleAuthorizationActivityResult(
+        activity: Activity,
+        resultCode: Int,
+        data: Intent?
+    ): OAuthAuthorizationOutcome {
+        return OAuthAuthorizationOutcome.Failure(
+            IllegalStateException("Personal Google AI Studio API key is required.")
+        )
+    }
+
+    fun clearOAuthAccessTokenAsync() {
+        _oauthAccessToken.value = null
+    }
+
+    fun signOut() {
+        clearOAuthAccessTokenAsync()
+        auth.signOut()
+        ioScope.launch {
+            try {
+                CredentialManager.create(context)
+                    .clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to clear credential state", e)
+            }
+        }
+    }
+}

@@ -1,0 +1,713 @@
+{
+  "book": {
+    "bookId": "book_gardiner_grammar_08",
+    "title": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+    "author": "سير ألان جاردنر ومارك-يان ندرهوف (Sir Alan Gardiner & Mark-Jan Nederhof)",
+    "eraCategory": "اللغة المصرية القديمة والخط الهيروغليفي (Middle Egyptian Grammar)",
+    "summary": "المفتاح المعياري الشامل لحلول تمارين قواعد وقراءات اللغة المصرية القديمة (المرحلة الكلاسيكية / الوسطى) وفق كتاب السير ألان جاردنر بتحرير د. مارك-يان ندرهوف. يشتمل على النقحرة الصوتية الدقيقة (Transliteration) والترجمات الشاملة والتحليل النحوي لتمارين الأقسام II إلى XXXIII، شاملاً الجمل الاسمية والفعلية والظرفية، صيغ sDm.f وsDm.n.f، صيغ المبني للمجهول، اسم الفاعل واسم المفعول والصيغ النسبية والألقاب الملكية والدينية والتعابير الاصطلاحية.",
+    "pageCount": 19,
+    "folderCount": 7,
+    "chunkCount": 27,
+    "keywords": [
+      "جاردنر",
+      "قواعد هيروغليفية",
+      "ندرهوف",
+      "اللغة المصرية القديمة",
+      "تمارين جاردنر",
+      "sDm.f",
+      "sDm.n.f",
+      "المبني للمجهول",
+      "الصيغ النسبية",
+      "الألقاب الخماسية",
+      "anx wDA snb",
+      "نقحرة",
+      "ترجمة",
+      "السير الذاتية",
+      "متون التوابيت"
+    ]
+  },
+  "folders": [
+    {
+      "folderId": "book_gardiner_grammar_08_f01",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 1,
+      "folderTitle": "الجمل الاسمية والظرفية ومبتدآت القراءة والتصريف (التمارين II - V)",
+      "category": "قواعد المرحلة الأولى والجمل الظرفية",
+      "pageRange": "ص 1 - 3",
+      "topicSummary": "حلول وتمارين الأقسام II إلى V في كتاب جاردنر؛ تشمل الجمل البسيطة، أفعال الشروق والحركة، ضمائر الإشارة، أدب النصائح والتربية (نصيحة الأب لابنه)، وصيغ السير الذاتية والأدعية الأخلاقية (إطعام الجائع وكسوة العريان).",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "قواعد هيروغليفية",
+        "ندرهوف",
+        "التمرين II",
+        "التمرين III",
+        "التمرين IV",
+        "التمرين V",
+        "الجملة الظرفية",
+        "ضمائر الملكية"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f02",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 2,
+      "folderTitle": "الصفات وأسماء الإشارة والضمائر ونصوص الانتصارات الملكية (التمارين VI - IX)",
+      "category": "الصفات والتطابق النحوي والضمائر",
+      "pageRange": "ص 3 - 7",
+      "topicSummary": "حلول وتمارين الأقسام VI إلى IX؛ التطابق النحوي للصفات والموصوفات، أسماء الإشارة، جمل التوكيد بأداة pw، والضمائر المنفصلة وتطبيقاتها في خطابات الملوك ونصوص الانتصارات.",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "التمرين VI",
+        "التمرين VII",
+        "التمرين VIII",
+        "التمرين IX",
+        "الصفات",
+        "أسماء الإشارة",
+        "الضمائر المنفصلة",
+        "pw"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f03",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 3,
+      "folderTitle": "تصريف الأفعال وصيغتا sDm.f و sDm.n.f والزمن الماضي (التمارين X - XIII)",
+      "category": "صيغ الأفعال التامة والأزمنة الماضية",
+      "pageRange": "ص 7 - 11",
+      "topicSummary": "حلول وتحليل التمارين X إلى XIII؛ دراسة الصيغتين الفعليتين المحوريتين في قواعد اللغة المصرية الكلاسيكية: صيغة sDm.f الدالة على الحال والمستقبل والاستمرار، وصيغة sDm.n.f الدالة على الماضي المنجز والتام.",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "التمرين X",
+        "التمرين XI",
+        "التمرين XII",
+        "التمرين XIII",
+        "sDm.f",
+        "sDm.n.f",
+        "الفعل الماضي",
+        "تصريف الأفعال"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f04",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 4,
+      "folderTitle": "أدوات النفي والتفضيل والجمل الشرطية وحروف الجر (التمارين XV - XVIII)",
+      "category": "النفي والشرط والتفضيل",
+      "pageRange": "ص 11 - 14",
+      "topicSummary": "حلول وتمارين الأقسام XV إلى XVIII؛ دراسة أدوات النفي الكلاسيكية n و nn، أسلوب التفضيل باستخدام حرف الجر r، الجمل الشرطية المبدوءة بـ ir، وحروف الجر المركبة المعبرة عن العلاقات المكانية والمعنوية.",
+      "chunkCount": 3,
+      "keywords": [
+        "جاردنر",
+        "التمرين XV",
+        "التمرين XVI",
+        "التمرين XVIII",
+        "أدوات النفي",
+        "n و nn",
+        "أسلوب التفضيل",
+        "الجمل الشرطية"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f05",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 5,
+      "folderTitle": "صيغ المبني للمجهول sDm.tw.f والأفعال المعتلة والأمر (التمارين XIX - XXIV)",
+      "category": "المبني للمجهول والأفعال المعتلة",
+      "pageRange": "ص 14 - 16",
+      "topicSummary": "حلول وتمارين الأقسام XIX إلى XXIV؛ دراسة صيغ المبني للمجهول بإضافة اللاحقة .tw، تصريف الأفعال المعتلة اللام (tertiae infirmae)، أفعال الحركة الاستثنائية، وصيغ الأمر والنهي في الخطابات والصلوات.",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "التمرين XIX",
+        "التمرين XXII",
+        "التمرين XXIII",
+        "التمرين XXIV",
+        "المبني للمجهول",
+        "sDm.tw.f",
+        "الأفعال المعتلة",
+        "الأمر والنهي"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f06",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 6,
+      "folderTitle": "اسم الفاعل واسم المفعول والصيغ النسبية (Participles & Relative Forms) (التمارين XXV - XXVIII)",
+      "category": "المشتقات والصيغ النسبية وأسماء الموصول",
+      "pageRange": "ص 16 - 18",
+      "topicSummary": "حلول وتمارين الأقسام XXV إلى XXVIII؛ دراسة أسماء الفاعل والمفعول (Active & Passive Participles)، الصيغ النسبية المشتقة (sDmw.n.f)، وتركيب الأسماء الموصولة nty وiw.ty وتطبيقاتها في الألقاب والمراسيم.",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "التمرين XXV",
+        "التمرين XXVI",
+        "التمرين XXVII",
+        "التمرين XXVIII",
+        "اسم الفاعل",
+        "اسم المفعول",
+        "الصيغ النسبية",
+        "nty"
+      ]
+    },
+    {
+      "folderId": "book_gardiner_grammar_08_f07",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderIndex": 7,
+      "folderTitle": "صيغ الاستقبال والأزمنة المركبة والألقاب الملكية والدينية (التمارين XXIX - XXXIII)",
+      "category": "صيغ المستقبل والأزمنة المركبة والألقاب الملكية",
+      "pageRange": "ص 18 - 19",
+      "topicSummary": "حلول وتمارين الأقسام XXIX إلى XXXIII؛ دراسة صيغ المستقبل المشروطة sDm.xr.f وsDm.kA.f، الأزمنة المركبة بالأفعال المساعدة wn وaHA.n، التراتيل الدينية من متون التوابيت، والألقاب الملكية الخماسية للفراعنة وصيغ الدعاء بالحياة والرخاء والصحة (anx wDA snb).",
+      "chunkCount": 4,
+      "keywords": [
+        "جاردنر",
+        "التمرين XXIX",
+        "التمرين XXXI",
+        "التمرين XXXII",
+        "التمرين XXXIII",
+        "الألقاب الخماسية",
+        "anx wDA snb",
+        "صيغ المستقبل",
+        "متون التوابيت"
+      ]
+    }
+  ],
+  "chunks": [
+    {
+      "chunkId": "book_gardiner_grammar_08_f01_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f01",
+      "folderTitle": "الجمل الاسمية والظرفية ومبتدآت القراءة والتصريف (التمارين II - V)",
+      "chunkIndex": 1,
+      "pageRange": "ص 1",
+      "title": "حلول وتحليل التمرين II: الجملة البسيطة وأفعال الحركة والشروق",
+      "content": "يغطي التمرين الثاني II(a) القواعد الأولية للجملة الفعلية وظروف المكان. الجمل النموذجية ونقحرتها وترجمتها:\n(1) wbn Rc m Axt = Re rises in the horizon (يشرق رع في الأفق).\n(2) Dd s gr st = when a man speaks, the woman is silent (حين يتكلم الرجل تصمت المرأة).\n(3) xd sS m dpt r niwt tn = the scribe fares downstream in a boat to this town (يُبحر الكاتب شمالاً في قارب إلى هذه المدينة).\n(4) sDm sS pn n Ptx = this scribe hearkens to Ptah (يستمع هذا الكاتب إلى الإله بتاح).\n(5) iw ra m pt Hna iaH = the sun is in the sky together with the moon (الشمس في السماء مع القمر).\n(6) xm sS ky sxr = the scribe does not know another plan (لا يعلم الكاتب خطة أخرى).\n(7) hA dpt tn r S iw niwt m rSwt = when this boat goes down to the lake, the town is in joy (حين ينزل هذا القارب إلى البحيرة تفرح المدينة).\n(8) sDm nDs pn rn = this poor man hears the name (يسمع هذا الرجل البسيط الاسم).",
+      "keywords": [
+        "التمرين الثاني",
+        "wbn Ra",
+        "الجملة البسيطة",
+        "بتاح",
+        "الكاتب",
+        "نقحرة",
+        "ترجمة",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f01_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f01",
+      "folderTitle": "الجمل الاسمية والظرفية ومبتدآت القراءة والتصريف (التمارين II - V)",
+      "chunkIndex": 2,
+      "pageRange": "ص 1 - 2",
+      "title": "حلول وتحليل التمرين III: ضمائر الإشارة والملكية وعبور قرص الشمس للسماء",
+      "content": "يتناول التمرين الثالث III(a) ضمائر الملكية المتصلة (Suffix Pronouns) واستخدام أداة الابتداء iw:\n(1) Dd.tn rn.tn n sS pn = you say your name to this scribe (تقولون أسماءكم لهذا الكاتب).\n(2) mAA s zAt.f m pr.f iw.f m rSwt = when a man sees his daughter in his house, he is in joy (حين يرى الرجل ابنته في بيته يكون مسروراً).\n(3) DA Rc pt m wiA.f = Re crosses the sky in his bark (يعبر رع السماء في زورقه المقدس).\n(4) hAb it zA.f r niwt Dd.f sxr n sS = the father sends his son to the city that he may say the plan to the scribe (يرسل الأب ابنه للمدينة ليقول الخطة للكاتب).\n(5) iH sDm.k sStA pn = then thou shalt hear this secret (عندئذ ستسمع هذا السر الكامن).\n(6) rS TAty mAA.f Hr.s = the vizier rejoices when he sees her face (يفرح الوزير حين يرى وجهها).\n(7) Dd Ptx m r.f Ds.f = Ptah speaks with his own mouth (يتحدث بتاح بلسانه وفمه نفسه).",
+      "keywords": [
+        "التمرين الثالث",
+        "ضمائر الملكية",
+        "wiA",
+        "مركب رع",
+        "الوزير",
+        "بتاح",
+        "نقحرة",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f01_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f01",
+      "folderTitle": "الجمل الاسمية والظرفية ومبتدآت القراءة والتصريف (التمارين II - V)",
+      "chunkIndex": 3,
+      "pageRange": "ص 2 - 3",
+      "title": "حلول وتحليل التمرين IV: نصائح الأب لابنه والفضائل الأخلاقية في الأدب التعليمي",
+      "content": "يتضمن التمرين الرابع IV(a) نصوصاً أدبية ممتدة من أدب الحكمة والتعاليم المصرية:\n(1) nfr zA sDm.f n it.f iw.f m xrd di.f sxr pn m ib.f sxA.f sw ra nb mk tw Dd.tw r.f xsw sw mdwt nbt = a son is good, if he hearkens to his father when he is a child, and if he places this counsel in his heart and remembers it every day; behold, one says concerning him: He is praised of all words (ما أحسن الابن إن أطاع أباه وهو طفل، وجعل هذه النصيحة في قلبه وتذكرها كل يوم؛ هوذا يُقال عنه: إنه ممدوح في كل قول).\n(2) ink sS iqr rdi.n.i t n Hqr = I was an excellent scribe; I gave bread to the hungry (كنتُ كاتباً بارعاً أعطيتُ الخبز للجائع).\n(3) wDA ib.k = may thy heart be hale (ليرتح قلبك ويسلم عزمك).",
+      "keywords": [
+        "التمرين الرابع",
+        "أدب الحكمة",
+        "طاعة الابن",
+        "أدب النصائح",
+        "الكاتب البارع",
+        "التربية",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f01_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f01",
+      "folderTitle": "الجمل الاسمية والظرفية ومبتدآت القراءة والتصريف (التمارين II - V)",
+      "chunkIndex": 4,
+      "pageRange": "ص 3",
+      "title": "حلول وتحليل التمرين V: صيغ السير الذاتية وإطعام الجائع وسقاية الظمآن وكسوة العريان",
+      "content": "يقدم التمرين الخامس V(a) العبارات الخالدة المنقوشة في السير الذاتية لأشراف مصر القديمة:\n(1) iw grt rdi.n.i t n Hqr Hnqt n ib Hbs n HAy = now I gave bread to the hungry, beer to the thirsty and clothes to the naked (وإني أعطيتُ الخبز للجائع، والجعّة للظمآن، والكساء للعريان).\n(2) mk wi rdi.n.i ib.i Hr mtrt nt ib.k = behold me, I have set my heart upon the correctness of thy heart (هوذا قد وضعت قلبي على استقامة قلبك وعلمك).\n(3) nfr.wi st = how good it is! (ما أجمل هذا وما أروعه!).\n(4) nn wn btA m ib.i = there was no wrongdoing in my heart (لم يكن في قلبي أي ذنب أو أذى).",
+      "keywords": [
+        "التمرين الخامس",
+        "السير الذاتية",
+        "إطعام الجائع",
+        "كسوة العريان",
+        "استقامة القلب",
+        "ماعت",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f02_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f02",
+      "folderTitle": "الصفات وأسماء الإشارة والضمائر ونصوص الانتصارات الملكية (التمارين VI - IX)",
+      "chunkIndex": 5,
+      "pageRange": "ص 3 - 4",
+      "title": "حلول وتحليل التمرين VI: خضوع البلاد الأجنبية تحت أقدام الملك وحفظ النظام",
+      "content": "يشتمل التمرين VI(a) على صيغ ملكية حربية شهيرة:\n(1) iw dbH.n.f n.f mw iw di.n.sn n.f irTt = he begged water for himself and they gave him milk (طلب لنفسه ماءً فأعطوه لبناً).\n(2) iw xAswt nbwt Hr rdwy.f = all foreign countries are under his feet (جميع البلاد الأجنبية تحت قدميه).\n(3) nsw bity nb tAwy = King of Upper and Lower Egypt, Lord of the Two Lands (ملك مصر العليا والسفلى، سيد الأرضين).\n(4) iw.f Hr ir(t) mAat = he is doing justice (وهو يقيم العدل والحق ماعت).\nتظهر الجملة (2) الاستخدام البلاغي للتعبير الملكي الشائع في عهد رمسيس الثاني والثالث لإعلان السيادة المطلقة على الأعداء.",
+      "keywords": [
+        "التمرين السادس",
+        "تحت قدميه",
+        "سيد الأرضين",
+        "ماعت",
+        "التعبير الملكي",
+        "رمسيس",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f02_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f02",
+      "folderTitle": "الصفات وأسماء الإشارة والضمائر ونصوص الانتصارات الملكية (التمارين VI - IX)",
+      "chunkIndex": 6,
+      "pageRange": "ص 4 - 5",
+      "title": "حلول وتحليل التمرين VII: الصفات وتطابقها في التذكير والتأنيث والجمع",
+      "content": "يركز التمرين VII(b) على إعراب الصفات وموقعها النعتي بعد الاسم وتطابقها معه في النوع والعدد:\n(1) pr nfr = a good house (بيت طيب / جميل).\n(2) Hmt nfrt = a beautiful woman (امرأة حسناء).\n(3) sSw iqrw = excellent scribes (كتبة بارعون).\n(4) niwt aAt = a great city (مدينة عظيمة).\n(5) nfr sw = he is good (هو صالح / جميل - استخدام الصفة كمسند في صدر الجملة الاسمية).\n(6) wr.wi bAw.k = how great is thy power! (ما أعظم بأسك وقدرتك!).",
+      "keywords": [
+        "التمرين السابع",
+        "الصفات",
+        "التطابق النحوي",
+        "المسند النعتي",
+        "الجمع والتأنيث",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f02_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f02",
+      "folderTitle": "الصفات وأسماء الإشارة والضمائر ونصوص الانتصارات الملكية (التمارين VI - IX)",
+      "chunkIndex": 7,
+      "pageRange": "ص 5 - 6",
+      "title": "حلول وتحليل التمرين VIII: أدوات الإشارة والمبتدأ والخبر المؤكد بـ pw",
+      "content": "يشرح التمرين VIII(a) أسماء الإشارة للقريب والبعيد (pn, tn, nn / pf, tf, nf) والجمل الاسمية القائمة على الرابطة التوكيدية pw:\n(1) s pn = this man (هذا الرجل).\n(2) tA pf = that land (تلك الأرض).\n(3) rmT pw = they are men / it is a man (إنه رجل / إنهم بشر).\n(4) it.i pw = he is my father (إنه أبي).\n(5) mk tw m bAk.i = behold, thou art my servant (هوذا أنت خادمي ومطيعي).\nتوضح الأمثلة أن أداة الإشارة تلحق الاسم دائماً في المصرية الكلاسيكية ولا تسبقه إلا نادراً.",
+      "keywords": [
+        "التمرين الثامن",
+        "أسماء الإشارة",
+        "أداة pw",
+        "الجملة الاسمية",
+        "جاردنر",
+        "هيروغليفي"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f02_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f02",
+      "folderTitle": "الصفات وأسماء الإشارة والضمائر ونصوص الانتصارات الملكية (التمارين VI - IX)",
+      "chunkIndex": 8,
+      "pageRange": "ص 6 - 7",
+      "title": "حلول وتحليل التمرين IX: الضمائر المنفصلة وتوكيد الفاعل في الجمل الحوارية",
+      "content": "يستعرض التمرين IX(b) تصريف الضمائر المنفصلة (Independent Pronouns: ntk, ntt, ntf, nts, ntn, ntsn):\n(1) ntk nb.i = thou art my lord (أنت سيدي ومولاي).\n(2) ntf zA.i = he is my son (هو ابني الحبيب).\n(3) ink it.k = I am thy father (أنا أبوك).\n(4) ntt Hmt.f = thou art his wife (أنتِ زوجته).\n(5) ntsn msw.i = they are my children (هم أولادي).\nتستخدم هذه الضمائر في صدور الجمل الاسمية للتخصيص والحصر والتأكيد على هوية الفاعل.",
+      "keywords": [
+        "التمرين التاسع",
+        "الضمائر المنفصلة",
+        "ntk",
+        "ink",
+        "توكيد الفاعل",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f03_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f03",
+      "folderTitle": "تصريف الأفعال وصيغتا sDm.f و sDm.n.f والزمن الماضي (التمارين X - XIII)",
+      "chunkIndex": 9,
+      "pageRange": "ص 7 - 8",
+      "title": "حلول وتحليل التمرين X: تصريف صيغة sDm.f الدالة على الحال والاستمرار",
+      "content": "يعالج التمرين العاشر X(a) صياغة واستخدامات الفعلية البسيطة sDm.f:\n(1) sDm.f xrw.i = he hears my voice (يسمع صوتي).\n(2) pr.f m niwt = he goes forth from the city (يخرج من المدينة).\n(3) ir.k mrrt nsw = thou doest what the king desires (أنت تفعل ما يرغب فيه الملك ويهواه).\n(4) rx.sn sStA = they know the secret (هم يعرفون السر الخفي).\nتُعد صيغة sDm.f الصيغة الفعلية الأساسية التي يعبر بها الكاتب المصري عن الأحداث الحالية، الأفعال المتكررة، أو الأحداث المستقبلية حسب السياق.",
+      "keywords": [
+        "التمرين العاشر",
+        "sDm.f",
+        "الحال والاستمرار",
+        "تصريف الفعل",
+        "الكاتب",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f03_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f03",
+      "folderTitle": "تصريف الأفعال وصيغتا sDm.f و sDm.n.f والزمن الماضي (التمارين X - XIII)",
+      "chunkIndex": 10,
+      "pageRange": "ص 8 - 9",
+      "title": "حلول وتحليل التمرين XI: أدوات التوكيد والربط وتتابع الأفعال السردية",
+      "content": "يقدم التمرين XI(b) أدوات التوكيد والربط مثل mk (هوذا)، xr (ثم/عندئذ)، isk (بينما):\n(1) mk wi rdi.n.i tA pn m Xr.k = behold, I have placed this land under thee (هوذا قد وضعتُ هذه الأرض تحت إمرتك وخاضعة لك).\n(2) xr sDm.k n Ddt.f = then thou shalt hearken to what he says (عندئذ ستنصت لما يقوله).\n(3) isk sw m zA.f = while he was his son (بينما كان هو ابنه).\nتساعد هذه الأدوات على إعطاء النص الأدبي والتاريخي انسيابية وبلاغة عالية في سرد وقائع الحملات والمفاوضات.",
+      "keywords": [
+        "التمرين الحادي عشر",
+        "أدوات التوكيد",
+        "mk",
+        "xr",
+        "السرد القصصي",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f03_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f03",
+      "folderTitle": "تصريف الأفعال وصيغتا sDm.f و sDm.n.f والزمن الماضي (التمارين X - XIII)",
+      "chunkIndex": 11,
+      "pageRange": "ص 9 - 10",
+      "title": "حلول وتحليل التمرين XII: صيغة sDm.n.f الدالة على الماضي التام والمنجز",
+      "content": "يتناول التمرين الثاني عشر XII(a) الصيغة الفعلية الكلاسيكية sDm.n.f (صيغة الماضي التام):\n(1) ir.n.f mnw.f n it.f = he made his monument for his father (شيد أثره وصرحه لوالده الإله).\n(2) hAb.n wi nb.i r xAst tn = my lord sent me to this foreign country (أرسلني سيدي ومولاي إلى هذا القطر الأجنبي).\n(3) wDA.n.i m Htp = I proceeded in peace (مضيتُ وسرتُ بسلام وأمان).\n(4) qmA.n PtH tAwy = Ptah created the Two Lands (خلق بتاح الأرضين مصر العليا والسفلى).\nتتكون هذه الصيغة من جذر الفعل متبوعاً بأداة الماضي .n ثم الضمير المتصل أو الاسم الظاهر.",
+      "keywords": [
+        "التمرين الثاني عشر",
+        "sDm.n.f",
+        "الماضي التام",
+        "بناء الآثار",
+        "بتاح",
+        "السرد التاريخي",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f03_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f03",
+      "folderTitle": "تصريف الأفعال وصيغتا sDm.f و sDm.n.f والزمن الماضي (التمارين X - XIII)",
+      "chunkIndex": 12,
+      "pageRange": "ص 10 - 11",
+      "title": "حلول وتحليل التمرين XIII: استخدامات sDm.n.f بعد حروف الجر وفي الجمل المركبة",
+      "content": "يستكمل التمرين XIII(b) استخدام sDm.n.f في التراكيب النحوية المتقدمة وظروف الزمان والسبب:\n(1) m-xt sDm.n.f = after he had heard (بعد أن كان قد سمع وفهم).\n(2) r-sA spr.n.sn = after they had arrived (عقب أن وصلوا إلى الهدف).\n(3) rdi.n.f ir.tw mi Dd.n.f = he caused it to be done as he had said (أمر بأن يُنفذ الأمر تماماً كما قال).\n(4) iw rdi.n wi Hm.f m HAt mSa.f = His Majesty placed me at the head of his army (جعلني جلالته في طليعة جيشه الزاحف).",
+      "keywords": [
+        "التمرين الثالث عشر",
+        "ظروف الزمان",
+        "مقدمة الجيش",
+        "حروف الجر المركبة",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f04_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f04",
+      "folderTitle": "أدوات النفي والتفضيل والجمل الشرطية وحروف الجر (التمارين XV - XVIII)",
+      "chunkIndex": 13,
+      "pageRange": "ص 11",
+      "title": "حلول وتحليل التمرين XV: أدوات النفي n و nn وتراكيب نفي الوجود والحال",
+      "content": "يعرض التمرين XV(b) القواعد الصارمة لنفي الجمل في المصرية الكلاسيكية:\n(1) n sDm.n.f = he did not hear (هو لم يسمع - نفي الماضي بـ n + sDm.n.f أو n sDm.f حسب المعنى).\n(2) nn wn.f = he will not exist / he is not (لن يوجد / ليس موجوداً - نفي الاستقبال والوجود بـ nn).\n(3) nn rmT m pr = there is no man in the house (لا يوجد أحد في البيت).\n(4) n rx.i = I do not know (أنا لا أعلم ولا أدري).\n(5) nn rdii.i = I will not give (لن أعطي ولن أمنح).",
+      "keywords": [
+        "التمرين الخامس عشر",
+        "أدوات النفي",
+        "n sDm.n.f",
+        "nn wn",
+        "نفي الوجود",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f04_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f04",
+      "folderTitle": "أدوات النفي والتفضيل والجمل الشرطية وحروف الجر (التمارين XV - XVIII)",
+      "chunkIndex": 14,
+      "pageRange": "ص 12 - 13",
+      "title": "حلول وتحليل التمرين XVI: صيغ التفضيل بحرف الجر r والجمل الشرطية بـ ir",
+      "content": "يستعرض التمرين XVI(a) أسلوب المقارنة والتفضيل وصياغة الشرط:\n(1) aA sw r.i = he is greater than I (هو أعظم شأناً وأكبر مني - استخدام حرف الجر r للدلالة على المقارنة 'من').\n(2) nfr st r xt nbt = it is better than anything (إنه أفضل وأحسن من كل شيء آخر).\n(3) ir sDm.tn nn = if you hear this (إذا سمعتم هذا الأمر وعقلتموه - الجملة الشرطية المبدوءة بـ ir).\n(4) ir wnn.k m sS = if thou art a scribe (إن كنت كاتباً متعلماً).\n(5) ir grt ir.k mAat iw.k r wAH = if moreover thou doest truth, thou shalt endure (إن أقمتَ الحق والعدل ماعت فستبقى وتخلد).",
+      "keywords": [
+        "التمرين السادس عشر",
+        "المقارنة والتفضيل",
+        "الجملة الشرطية",
+        "ir sDm",
+        "ماعت",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f04_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f04",
+      "folderTitle": "أدوات النفي والتفضيل والجمل الشرطية وحروف الجر (التمارين XV - XVIII)",
+      "chunkIndex": 15,
+      "pageRange": "ص 13 - 14",
+      "title": "حلول وتحليل التمرين XVIII: حروف الجر المركبة والتعبيرات الدينية والأخلاقية",
+      "content": "يقدم التمرين XVIII(a) حروف الجر المركبة المتكونة من أسماء أعضاء الجسد (مثل m-bAH أمام/في حضرة، Hr-tp فوق/على قمة، m-Xnw داخل):\n(1) m-bAH nsw = in the presence of the king (في حضرة الفرعون وأمام الملك).\n(2) Hr-tp tA = upon the earth (فوق ظهر الأرض بين الأحياء).\n(3) m-Xnw aH = within the palace (في داخل أروقة القصر الملكي).\n(4) r-gs it.f = beside his father (بجوار والده وملاصقاً له).\n(5) xft wD nTr = according to the decree of the god (وفق مرسوم وإرادة الإله العلي).",
+      "keywords": [
+        "التمرين الثامن عشر",
+        "حروف الجر المركبة",
+        "m-bAH",
+        "في حضرة الملك",
+        "مرسوم الإله",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f05_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f05",
+      "folderTitle": "صيغ المبني للمجهول sDm.tw.f والأفعال المعتلة والأمر (التمارين XIX - XXIV)",
+      "chunkIndex": 16,
+      "pageRange": "ص 14",
+      "title": "حلول وتحليل التمرين XIX: صيغ المبني للمجهول sDm.tw.f وsDm.n.tw.f",
+      "content": "يعالج التمرين XIX(a) إعراب صيغ المبني للمجهول (Passive forms):\n(1) sDm.tw xrw.f = his voice is heard (يُسمع صوته ونداؤه).\n(2) ir.n.tw mi wD.n Hm.f = it was done as His Majesty commanded (نُفذ الأمر تماماً كما أصدرت جلالته المرسوم).\n(3) rdi.tw n.f aAwt = treasures were given to him (مُنحت له الكنوز والهدايا الجزيلة).\n(4) Dd.tw r.f nfr-rn = one calls him 'Good-of-Name' (يُدعى ويُسمى بـ حسن الاسم).\nتوضح الأمثلة أن اللاحقة .tw تُحول الفعل الفاعل إلى مبني للمجهول دون الحاجة لذكر الفاعل الأصلي.",
+      "keywords": [
+        "التمرين التاسع عشر",
+        "المبني للمجهول",
+        "sDm.tw.f",
+        "أمر جلالته",
+        "اللاحقة tw",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f05_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f05",
+      "folderTitle": "صيغ المبني للمجهول sDm.tw.f والأفعال المعتلة والأمر (التمارين XIX - XXIV)",
+      "chunkIndex": 17,
+      "pageRange": "ص 14 - 15",
+      "title": "حلول وتحليل التمرين XXII: صيغ الأمر والنهي والنداء في المخاطبات والصلوات",
+      "content": "يستعرض التمرين XXII(a) صياغة الأمر المباشر (Imperative) والنهي بـ m (لا تفعل):\n(1) sDm r.k = listen thou! (أنصتْ واستمع جيداً!).\n(2) mi r.k = come thou! (تعالَ وأقبلْ!).\n(3) m ir btA = do not do wrong! (إياك أن ترتكب خطيئة أو شراً!).\n(4) m snd = fear not! (لا تخف ولا تجزع!).\n(5) i nTrw nbw = O all ye gods! (يا جميع الآلهة والأرباب!).\nتظهر هذه الصيغ بكثافة في الأدعية الجنائزية ونصوص مخاطبة الأحياء على جدران المقابر والمعابد.",
+      "keywords": [
+        "التمرين الثاني والعشرون",
+        "صيغة الأمر",
+        "أسلوب النهي",
+        "m ir",
+        "يا جميع الآلهة",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f05_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f05",
+      "folderTitle": "صيغ المبني للمجهول sDm.tw.f والأفعال المعتلة والأمر (التمارين XIX - XXIV)",
+      "chunkIndex": 18,
+      "pageRange": "ص 15",
+      "title": "حلول وتحليل التمرين XXIII: تصريف الأفعال المعتلة اللام (tertiae infirmae)",
+      "content": "يختص التمرين XXIII(b) بتصريف الأفعال ناقصة الآخر المعتلة اللام مثل mri (يحب)، pri (يخرج)، xai (يشرق):\n(1) mr.f = he loves (هو يحب ويهوى).\n(2) mr.n.f = he loved (هو أحب ورغب).\n(3) xa.n nsw mi Ra = the king appeared like Re (أشرق الملك كالرب رع وتلألأ نوره).\n(4) pr.n.f m nTr = he went forth as a god (خرج وتجلى بوصفه إلهاً معبوداً).\nتتكرر هذه الأفعال في ألقاب رمسيس الثاني والثالث: 'مري آمون' (محبوب آمون)، و'وسر ماعت رع' (قوي حق رع).",
+      "keywords": [
+        "التمرين الثالث والعشرون",
+        "الأفعال المعتلة",
+        "mri",
+        "pri",
+        "أشرق الملك",
+        "محبوب آمون",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f05_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f05",
+      "folderTitle": "صيغ المبني للمجهول sDm.tw.f والأفعال المعتلة والأمر (التمارين XIX - XXIV)",
+      "chunkIndex": 19,
+      "pageRange": "ص 15 - 16",
+      "title": "حلول وتحليل التمرين XXIV: أفعال الحركة (iw و rdi) وخصائصها الإعرابية الفريدة",
+      "content": "يقدم التمرين XXIV(b) الأفعال الشاذة وعالية التردد iw (يأتي/يذهب) و rdi/di (يعطي/يجعل/يضع):\n(1) ii.n.f m Htp = he has come in peace (قد أتى بسلام ويُمن).\n(2) di.f anx wAs = that he may give life and dominion (لكي يمنح الحياة والقوة والسلطان).\n(3) iw.i ii.kwi = I have come (لقد جئتُ وحضرتُ إليك).\n(4) rdi.n.i wD = I gave an order (أصدرتُ أمراً ومرسوماً مطاعاً).\nتمثل هذه الصيغ جوهر العبارات التكريسية على جدران المعابد والمسلات في عهد الرعامسة.",
+      "keywords": [
+        "التمرين الرابع والعشرون",
+        "أفعال الحركة",
+        "rdi",
+        "منح الحياة",
+        "ii.n.f",
+        "الأفعال الشاذة",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f06_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f06",
+      "folderTitle": "اسم الفاعل واسم المفعول والصيغ النسبية (Participles & Relative Forms) (التمارين XXV - XXVIII)",
+      "chunkIndex": 20,
+      "pageRange": "ص 16",
+      "title": "حلول وتحليل التمرين XXV: اسم الفاعل التام وغير التام (Active Participles)",
+      "content": "يعالج التمرين XXV(b) اسم الفاعل الفعال النشط في حالتي التمام والاستمرار:\n(1) sDmw = the hearer / he who hears (السامع / ذلك الذي ينصت).\n(2) irw mnw = the maker of monuments (صانع الصروح ومقيم الآثار).\n(3) Ddw nfrt = he who speaks good (الناطق بالخير والحق).\n(4) wbnw m Axt = the one who shines in the horizon (المشرق في الأفق - نعت لإله الشمس رع).\n(5) xbiw = dancers (الراقصون المؤدون للطقوس في الأعياد).\nتعتمد الألقاب الفرعونية والكهنوتية بصورة رئيسة على هذه المشتقات لإبراز وظيفة الملك الراعية.",
+      "keywords": [
+        "التمرين الخامس والعشرون",
+        "اسم الفاعل",
+        "صانع الآثار",
+        "المشرق في الأفق",
+        "المشتقات",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f06_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f06",
+      "folderTitle": "اسم الفاعل واسم المفعول والصيغ النسبية (Participles & Relative Forms) (التمارين XXV - XXVIII)",
+      "chunkIndex": 21,
+      "pageRange": "ص 16 - 17",
+      "title": "حلول وتحليل التمرين XXVI: اسم المفعول وتطبيقاته في السير والألقاب (Passive Participles)",
+      "content": "يستعرض التمرين XXVI(b) اسم المفعول وتطبيقاته في الألقاب والصفات التكريمية:\n(1) mrry = beloved (المحبوب والمفضل).\n(2) Hzzy = praised (الممدوح والمثنى عليه).\n(3) iry m Hsw = done by favor (الذي صُنع بمقتضى الحظوة والرضا الملكي).\n(4) Dddw = that which is said (الذي يُقال ويُحكى بين الناس).\n(5) sDmty.fy = he who shall hear (الذي سيسمع في قادم الأيام - اسم الفاعل المستقبلي).\nتوضح هذه الأمثلة صياغة اللقب الشهير 'مري آمون' (المحبوب من آمون).",
+      "keywords": [
+        "التمرين السادس والعشرون",
+        "اسم المفعول",
+        "mrry",
+        "المحبوب",
+        "الحظوة الملكية",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f06_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f06",
+      "folderTitle": "اسم الفاعل واسم المفعول والصيغ النسبية (Participles & Relative Forms) (التمارين XXV - XXVIII)",
+      "chunkIndex": 22,
+      "pageRange": "ص 17",
+      "title": "حلول وتحليل التمرين XXVII: الصيغ النسبية sDmw.n.f والصلات الموصولة",
+      "content": "يعرض التمرين XXVII(b) الصيغة النسبية المحورية sDmw.n.f (التي تفيد صلة الموصول المدمجة 'الذي فعله'):\n(1) irt.n.f = that which he did (الذي فعله وصنعه).\n(2) Ddt.n.sn = that which they said (الذي قالوه وتفوهوا به).\n(3) mrrt nsw = that which the king loves (الذي يحبه الفرعون ويبتغيه).\n(4) prw.n.f im.f = the place from which he came forth (المكان الذي خرج وتجلى منه).\nتمثل هذه الصيغة قمة عبقرية النحو المصري القديم في صياغة جمل الوصل دون الحاجة لأدوات موصول مستقلة.",
+      "keywords": [
+        "التمرين السابع والعشرون",
+        "الصيغ النسبية",
+        "irt.n.f",
+        "الصلات الموصولة",
+        "ما يحبه الملك",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f06_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f06",
+      "folderTitle": "اسم الفاعل واسم المفعول والصيغ النسبية (Participles & Relative Forms) (التمارين XXV - XXVIII)",
+      "chunkIndex": 23,
+      "pageRange": "ص 17 - 18",
+      "title": "حلول وتحليل التمرين XXVIII: تركيب nty وiw.ty وصلات الوصل المركبة",
+      "content": "يختتم التمرين XXVIII(b) قواعد الأسماء الموصولة المستقلة بـ nty (الذي / التي) والمنفية بـ iwty (الذي ليس / عديم):\n(1) s nty m pr = the man who is in the house (الرجل الذي في البيت).\n(2) niwt ntt Hr itrw = the city which is upon the river (المدينة الكائنة على شاطئ النهر).\n(3) iwty wn.f = he who has nothing (الذي لا يملك شيئاً / المعدم الفقير).\n(4) nty nb Hr tA = everyone who is upon the earth (كل من هو كائن على ظهر الأرض من الأحياء).\nتظهر هذه الصيغة بوضوح في بداية وصايا ونصوص المقابر الموجهة إلى الأجيال القادمة.",
+      "keywords": [
+        "التمرين الثامن والعشرون",
+        "الاسم الموصول",
+        "nty",
+        "iwty",
+        "المعدم",
+        "كل من على الأرض",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f07_c001",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f07",
+      "folderTitle": "صيغ الاستقبال والأزمنة المركبة والألقاب الملكية والدينية (التمارين XXIX - XXXIII)",
+      "chunkIndex": 24,
+      "pageRange": "ص 18",
+      "title": "حلول وتحليل التمرين XXIX: صيغ الاستقبال sDm.xr.f وsDm.kA.f والأوامر المستقبلية",
+      "content": "يشتمل التمرين XXIX(b) على صيغ الإلزام والاستقبال المتبوع بنتائج:\n(1) sDm.xr.k = thou shalt accordingly hear (عليك حينئذ بالضرورة أن تسمع وتطيع).\n(2) ir.kA.k = then thou shalt do (عندها ستفعل وتنجز المطلوب).\n(3) Dd.xr.tn n.f = then you shall say to him (عند ذلك ستقولون له بكل تأكيد).\nتُستخدم هذه الصيغ بدقة في النصوص الطبية والقانونية لإلزام القارئ بخطوات العلاج أو تطبيق الأحكام القضائية كقواعد ثابتة لا تقبل التراجع.",
+      "keywords": [
+        "التمرين التاسع والعشرون",
+        "sDm.xr.f",
+        "sDm.kA.f",
+        "صيغ الإلزام",
+        "الأحكام القانونية",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f07_c002",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f07",
+      "folderTitle": "صيغ الاستقبال والأزمنة المركبة والألقاب الملكية والدينية (التمارين XXIX - XXXIII)",
+      "chunkIndex": 25,
+      "pageRange": "ص 18",
+      "title": "حلول وتحليل التمرين XXXI: الأزمنة المركبة مع الأفعال المساعدة wn وahA.n",
+      "content": "يعالج التمرين XXXI(b) الأزمنة المركبة السردية المشكلة بالأفعال المساعدة wn (كان) و aHA.n (ثم نهض/قام/حدث أن):\n(1) aHA.n rdi.n wi Hm.f m imy-rA = then His Majesty made me an overseer (ثم حدث أن عيّنني جلالته مشرفاً وقائداً).\n(2) wn.in.f Hr sDm = then he proceeded to hear (ثم شرع وبدأ ينصت باهتمام).\n(3) wn.i m sS nsw = I was a royal scribe (كنتُ كاتباً ملكياً موثوقاً).\nتعد هذه التراكيب العمود الفقري للقصص الأدبية الكلاسيكية كقصة سنوحي وقصة الفلاح الفصيح وقصة الملاح الغريق.",
+      "keywords": [
+        "التمرين الحادي والثلاثون",
+        "الأزمنة المركبة",
+        "aHA.n",
+        "سنوحي",
+        "الفلاح الفصيح",
+        "كاتب ملكي",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f07_c003",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f07",
+      "folderTitle": "صيغ الاستقبال والأزمنة المركبة والألقاب الملكية والدينية (التمارين XXIX - XXXIII)",
+      "chunkIndex": 26,
+      "pageRange": "ص 18 - 19",
+      "title": "حلول وتحليل التمرين XXXII: نصوص طقسية من متون التوابيت والأدب الديني القديم",
+      "content": "يقدم التمرين XXXII(b) نصوصاً دينية من متون التوابيت (Coffin Texts) وبرديات الخروج إلى النهار (كتاب الموتى):\n(1) ink Wsir nb AbDw = I am Osiris, Lord of Abydos (أنا أوزيريس، رب أبيدوس العظيم).\n(2) iw wnn.i Hna.f m sxwt iArw = I shall be with him in the Field of Reeds (سأكون معه في حقول الإيارو النعيمية الخالدة).\n(3) wpi.n.i wAwt nt pt = I have opened the ways of heaven (فتحتُ مسارات وطرقات السماء أمام روحي).\n(4) nn xsf.tw.i = I shall not be repulsed (لن أُصد ولن أُطرد من مجلس الآلهة).",
+      "keywords": [
+        "التمرين الثاني والثلاثون",
+        "متون التوابيت",
+        "أوزيريس",
+        "حقول الإيارو",
+        "كتاب الموتى",
+        "أبيدوس",
+        "جاردنر"
+      ]
+    },
+    {
+      "chunkId": "book_gardiner_grammar_08_f07_c004",
+      "bookId": "book_gardiner_grammar_08",
+      "bookTitle": "مفتاح تمارين قواعد اللغة المصرية القديمة - جاردنر وندرهوف (Egyptian Grammar: Key to the Exercises)",
+      "folderId": "book_gardiner_grammar_08_f07",
+      "folderTitle": "صيغ الاستقبال والأزمنة المركبة والألقاب الملكية والدينية (التمارين XXIX - XXXIII)",
+      "chunkIndex": 27,
+      "pageRange": "ص 19",
+      "title": "حلول وتحليل التمرين XXXIII: الألقاب الخماسية للفراعنة وصيغ البركة والخلود (anx wDA snb)",
+      "content": "يختتم التمرين XXXIII(b) مفتاح التمارين بتحليل منظومة الألقاب الخماسية لملوك مصر العظام وصيغ التحية الرسمية:\n(1) Hr: الاسم الحوري المنقوش داخل السيريخ (Serekh).\n(2) nbty: الاسم النبتي تحت رعاية إلهتي الصعيد والدلتا نخبت وواجيت.\n(3) bik-nbw: حورس الذهبي رمز الانتصار الأبدي.\n(4) nsw-bity: ملك مصر العليا والسفلى المنقوش داخل أول خرطوش.\n(5) zA Ra: ابن الشمس المنقوش داخل ثاني خرطوش متبوعاً بالاسم الشخصي للملك.\nويعقب كل ذكر للملك صيغة الدعاء الملكي الشهير: a.w.s (anx wDA snb) = الحياة، والرخاء، والسلامة/الصحة (Life, Prosperity, and Health).",
+      "keywords": [
+        "التمرين الثالث والثلاثون",
+        "الألقاب الخماسية",
+        "الخرطوش",
+        "anx wDA snb",
+        "حورس الذهبي",
+        "ابن الشمس",
+        "سيريخ",
+        "جاردنر"
+      ]
+    }
+  ]
+}

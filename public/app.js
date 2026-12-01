@@ -1,0 +1,5561 @@
+// Ask Ramses — Official Web & PWA Client (Synced with Android Edition)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAPPUqNMWVB0fR2iNMYaQYZAKXNHuYSDFQ",
+  authDomain: "gen-lang-client-0341227885.firebaseapp.com",
+  projectId: "gen-lang-client-0341227885",
+  storageBucket: "gen-lang-client-0341227885.firebasestorage.app",
+  messagingSenderId: "366913479356",
+  appId: "1:366913479356:android:6d79a99bd7fefc0a4b66b9"
+};
+const OAUTH_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB7OAqKAEjlUQ-ucxkdAvL1DfJAJIuwwXM",
+  authDomain: "project-27288ba6-433e-4f10-9c9.firebaseapp.com",
+  projectId: "project-27288ba6-433e-4f10-9c9",
+  storageBucket: "project-27288ba6-433e-4f10-9c9.firebasestorage.app",
+  messagingSenderId: "924551835299",
+  appId: "1:924551835299:web:b1dfce0b78b7f58ba65916"
+};
+const FIRESTORE_DB_ID = "ai-studio-android-ramsesai-ec0bc818-1b76-46de-ab39-1b92504efaed";
+
+const STORAGE_KEYS = {
+  LANG: "ramses_web_lang",
+  THEME: "ramses_web_theme",
+  GEM: "ramses_web_gem",
+  MODEL: "ramses_web_model",
+  VOICE_GENDER: "ramses_web_voice_gender",
+  AUTO_SPEAK: "ramses_web_auto_speak",
+  WEB_SEARCH: "ramses_web_search",
+  NOTIF_ENABLED: "ramses_web_notif_enabled",
+  DAILY_WISDOM: "ramses_web_daily_wisdom",
+  LAST_WISDOM_DAY: "ramses_web_last_wisdom_day",
+  GEMINI_KEY: "ramses_web_gemini_api_key",
+  PROXY_URL: "ramses_web_proxy_url",
+  CURRENT_SESSION: "ramses_web_current_session_id",
+  SESSIONS: "ramses_web_sessions_v1",
+  MESSAGES: "ramses_web_messages_v1",
+  BOOKMARKS: "ramses_web_bookmarks_v1",
+  CUSTOM_BOOKS: "ramses_web_custom_books_v1",
+  DEV_CONFIG: "ramses_web_dev_config_v1"
+};
+
+const SOLE_RAMSES_MODEL_PATH = "./models/Ramses.final.glb?v=20261129";
+const RAMSES_AVATAR_PATH = "./icons/ramses-avatar.jpg";
+
+function resolveAvatarUrl() {
+  if (typeof window !== "undefined" && typeof window.__RAMSES_AVATAR_B64__ === "string" && window.__RAMSES_AVATAR_B64__.length > 50) {
+    return window.__RAMSES_AVATAR_B64__.startsWith("data:")
+      ? window.__RAMSES_AVATAR_B64__
+      : `data:image/jpeg;base64,${window.__RAMSES_AVATAR_B64__}`;
+  }
+  const domLogoSrc = typeof document !== "undefined"
+    ? document.querySelector(".topbar-brand-logo")?.getAttribute("src")
+    : null;
+  if (domLogoSrc && domLogoSrc.startsWith("data:")) return domLogoSrc;
+  return RAMSES_AVATAR_PATH;
+}
+
+let __cachedGlbUrl = null;
+let __cachedGlbBytes = null;
+let __cachedGlbPromise = null;
+
+function base64ToUint8ArrayFast(b64) {
+  const clean = String(b64 || "").replace(/\s+/g, "");
+  const binStr = atob(clean);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function decompressGzipBase64ToBytes(b64) {
+  const clean = String(b64 || "").replace(/\s+/g, "");
+  if (!clean) return null;
+  if (typeof DecompressionStream !== "undefined") {
+    try {
+      const resp = await fetch(`data:application/octet-stream;base64,${clean}`);
+      if (resp.body) {
+        const ds = new DecompressionStream("gzip");
+        const outBuf = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+        return new Uint8Array(outBuf);
+      }
+    } catch {}
+    try {
+      const gzBytes = base64ToUint8ArrayFast(clean);
+      const ds = new DecompressionStream("gzip");
+      const outBuf = await new Response(new Blob([gzBytes]).stream().pipeThrough(ds)).arrayBuffer();
+      return new Uint8Array(outBuf);
+    } catch {}
+  }
+  return null;
+}
+
+function uint8ArrayToDataUri(bytes, mime = "model/gltf-binary") {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+async function resolveModelUrlAsync(defaultPath = SOLE_RAMSES_MODEL_PATH) {
+  if (__cachedGlbUrl) return __cachedGlbUrl;
+  if (__cachedGlbPromise) return __cachedGlbPromise;
+
+  __cachedGlbPromise = (async () => {
+    try {
+      const gzScript = typeof document !== "undefined" ? document.getElementById("ramsesGlbGzB64") : null;
+      const gzText = gzScript?.textContent?.trim() || "";
+      if (gzText.length > 100) {
+        const bytes = await decompressGzipBase64ToBytes(gzText);
+        if (bytes && bytes.length > 1000) {
+          __cachedGlbBytes = bytes;
+          try {
+            __cachedGlbUrl = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+            return __cachedGlbUrl;
+          } catch {
+            __cachedGlbUrl = uint8ArrayToDataUri(bytes);
+            return __cachedGlbUrl;
+          }
+        }
+      }
+      if (typeof window !== "undefined" && typeof window.__RAMSES_GLB_B64__ === "string" && window.__RAMSES_GLB_B64__.length > 100) {
+        const bytes = base64ToUint8ArrayFast(window.__RAMSES_GLB_B64__);
+        __cachedGlbBytes = bytes;
+        try {
+          __cachedGlbUrl = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+          return __cachedGlbUrl;
+        } catch {
+          __cachedGlbUrl = `data:model/gltf-binary;base64,${window.__RAMSES_GLB_B64__}`;
+          return __cachedGlbUrl;
+        }
+      }
+    } catch (e) {
+      console.warn("Async GLB decode warning:", e);
+    }
+    return defaultPath;
+  })();
+
+  return __cachedGlbPromise;
+}
+
+function hasEmbeddedGlbPayload() {
+  if (typeof window !== "undefined" && typeof window.__RAMSES_GLB_B64__ === "string" && window.__RAMSES_GLB_B64__.length > 100) {
+    return true;
+  }
+  const gzEl = typeof document !== "undefined" ? document.getElementById("ramsesGlbGzB64") : null;
+  return Boolean(gzEl && gzEl.textContent && gzEl.textContent.trim().length > 100);
+}
+
+function resolveModelUrl(defaultPath = SOLE_RAMSES_MODEL_PATH) {
+  if (__cachedGlbUrl) return __cachedGlbUrl;
+  if (hasEmbeddedGlbPayload()) return "";
+  return defaultPath;
+}
+
+function ensureModelViewerShadowAlignment(mv) {
+  if (!mv) return;
+  if (mv.getAttribute("dir") !== "ltr") mv.setAttribute("dir", "ltr");
+  const root = mv.shadowRoot;
+  if (!root || root.getElementById("ramsesMvCenterFix")) return;
+  const styleEl = document.createElement("style");
+  styleEl.id = "ramsesMvCenterFix";
+  styleEl.textContent = [
+    ":host{direction:ltr!important;text-align:center!important;}",
+    ".container{width:100%!important;height:100%!important;direction:ltr!important;}",
+    ".userInput{width:100%!important;height:100%!important;}",
+    ".slot.canvas{left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;direction:ltr!important;}",
+    "canvas{left:0!important;top:0!important;right:auto!important;bottom:auto!important;margin:0!important;}"
+  ].join("");
+  root.appendChild(styleEl);
+}
+
+function wakeModelViewer(mv, resolvedSrc, forceAssign = false) {
+  if (!mv) return;
+  ensureModelViewerShadowAlignment(mv);
+  const isDefined = typeof customElements !== "undefined" && Boolean(customElements.get("model-viewer"));
+  if (isDefined && Object.prototype.hasOwnProperty.call(mv, "src")) {
+    try { delete mv.src; } catch {}
+  }
+  if (resolvedSrc) {
+    const curAttr = mv.getAttribute("src") || "";
+    const shouldAssign = forceAssign || !curAttr || (resolvedSrc !== SOLE_RAMSES_MODEL_PATH && curAttr !== resolvedSrc);
+    if (shouldAssign) {
+      mv.setAttribute("src", resolvedSrc);
+      if (isDefined) {
+        try { mv.src = resolvedSrc; } catch {}
+      }
+    }
+  }
+  if (isDefined && mv.loaded) {
+    if (typeof mv.dismissPoster === "function") mv.dismissPoster();
+    if (forceAssign) {
+      if (typeof mv.updateFraming === "function") mv.updateFraming();
+      if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+    }
+  }
+}
+
+function playRamsesAnimation(preferredNames, options = {}) {
+  const {
+    loop = true,
+    fallback = "Idle",
+    targetIds = ["ramsesModelViewer", "liveRamsesModelViewer"]
+  } = options;
+  const candidates = Array.isArray(preferredNames) ? preferredNames : [preferredNames];
+  targetIds.forEach((id) => {
+    const mv = document.getElementById(id);
+    if (!mv) return;
+    const avail = Array.isArray(mv.availableAnimations) ? mv.availableAnimations : [];
+    let chosen = null;
+    if (avail.length > 0) {
+      chosen = candidates.find((name) => name && avail.includes(name))
+        || (avail.includes(fallback) ? fallback : avail[0]);
+    } else {
+      chosen = candidates.find(Boolean) || fallback;
+    }
+    if (!chosen) return;
+    try {
+      mv.setAttribute("autoplay", "");
+      mv.setAttribute("animation-name", chosen);
+      if ("animationName" in mv) mv.animationName = chosen;
+      if (typeof mv.play === "function") {
+        mv.play({ repetitions: loop ? Infinity : 1 });
+      }
+    } catch {}
+  });
+}
+
+function enforceLockedNoZoomNoAutoRotate(mv, isLive = false) {
+  if (!mv) return;
+  const dist = isLive ? "4.65m" : "4.60m";
+  mv.removeAttribute("auto-rotate");
+  mv.removeAttribute("auto-rotate-delay");
+  mv.removeAttribute("rotation-per-second");
+  mv.setAttribute("disable-zoom", "");
+  mv.setAttribute("disable-pan", "");
+  mv.setAttribute("touch-action", "pan-y");
+  mv.setAttribute("bounds", "tight");
+  mv.setAttribute("camera-target", "0m 0.925m 0m");
+  mv.setAttribute("field-of-view", "24deg");
+  mv.setAttribute("min-field-of-view", "24deg");
+  mv.setAttribute("max-field-of-view", "24deg");
+  mv.setAttribute("min-camera-orbit", `auto 78deg ${dist}`);
+  mv.setAttribute("max-camera-orbit", `auto 88deg ${dist}`);
+}
+
+function resumeModelViewerAnimation(mv, isLive = false) {
+  if (!mv || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
+  if (!mv.loaded) return;
+  const curName = mv.getAttribute("animation-name") || "Idle_Normal";
+  const avail = Array.isArray(mv.availableAnimations) ? mv.availableAnimations : [];
+  const chosen = avail.includes(curName)
+    ? curName
+    : (avail.includes("Idle_Normal") ? "Idle_Normal" : (avail.includes("Idle") ? "Idle" : avail[0]));
+  if (chosen) {
+    try {
+      mv.setAttribute("autoplay", "");
+      mv.setAttribute("animation-name", chosen);
+      if ("animationName" in mv) mv.animationName = chosen;
+    } catch {}
+  }
+  try {
+    if (typeof mv.play === "function" && (mv.paused !== false || !mv.currentTime)) {
+      mv.play({ repetitions: Infinity });
+    }
+  } catch {}
+}
+
+function setupModelViewerStage() {
+  const syncResolved = resolveModelUrl(SOLE_RAMSES_MODEL_PATH);
+  const assignToViewers = (srcUrl) => {
+    if (!srcUrl) return;
+    ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
+      const mv = document.getElementById(id);
+      if (!mv) return;
+      wakeModelViewer(mv, srcUrl);
+    });
+  };
+
+  ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
+    const mv = document.getElementById(id);
+    if (!mv) return;
+    const isLive = id === "liveRamsesModelViewer";
+    enforceLockedNoZoomNoAutoRotate(mv, isLive);
+    if (syncResolved) wakeModelViewer(mv, syncResolved);
+
+    if (!mv.dataset.stageEventsBound) {
+      mv.dataset.stageEventsBound = "true";
+      mv.addEventListener("load", () => {
+        enforceLockedNoZoomNoAutoRotate(mv, isLive);
+        mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.65m" : "0deg 84deg 4.60m");
+        ensureModelViewerShadowAlignment(mv);
+        if (typeof mv.dismissPoster === "function") mv.dismissPoster();
+        if (typeof mv.updateFraming === "function") mv.updateFraming();
+        if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+        playRamsesAnimation(
+          isLive
+            ? ["Idle_Normal", "Idle", "Listen_Attentive"]
+            : ["Idle_Normal", "Idle", "Idle_Relaxed"],
+          { loop: true, targetIds: [id] }
+        );
+        if (typeof window.__refreshDesktopDrawer === "function") {
+          window.__refreshDesktopDrawer();
+        }
+        if (id === "ramsesModelViewer") {
+          const isAr = state.lang === "ar";
+          setAvatarStatus(isAr ? "متصل • اسأل رمسيس" : "Online • Ask Ramses");
+        }
+      });
+      mv.addEventListener("finished", () => {
+        if (!mv.classList.contains("hidden") && !mv.classList.contains("live-suspended")) {
+          try {
+            if (typeof mv.play === "function") mv.play({ repetitions: Infinity });
+          } catch {}
+        }
+      });
+      mv.addEventListener("error", () => {
+        if (!mv.dataset.triedDataFallback) {
+          if (__cachedGlbBytes) {
+            mv.dataset.triedDataFallback = "1";
+            const dataUri = uint8ArrayToDataUri(__cachedGlbBytes);
+            __cachedGlbUrl = dataUri;
+            wakeModelViewer(mv, dataUri, true);
+            return;
+          }
+          if (typeof window !== "undefined" && typeof window.__RAMSES_GLB_B64__ === "string" && window.__RAMSES_GLB_B64__.length > 100) {
+            mv.dataset.triedDataFallback = "1";
+            const dataUri = `data:model/gltf-binary;base64,${window.__RAMSES_GLB_B64__}`;
+            wakeModelViewer(mv, dataUri, true);
+            return;
+          }
+        }
+        if (id === "ramsesModelViewer") {
+          setAvatarStatus(state.lang === "ar" ? "وضع البوستر ثلاثي الأبعاد" : "3D Poster Mode");
+        }
+      });
+    }
+
+    if (typeof customElements !== "undefined" && typeof customElements.whenDefined === "function" && !mv.dataset.upgradeHooked) {
+      mv.dataset.upgradeHooked = "1";
+      customElements.whenDefined("model-viewer").then(async () => {
+        const asyncUrl = await resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH);
+        requestAnimationFrame(() => {
+          enforceLockedNoZoomNoAutoRotate(mv, isLive);
+          wakeModelViewer(mv, asyncUrl, !mv.loaded);
+          resumeModelViewerAnimation(mv, isLive);
+        });
+      }).catch(() => {});
+    }
+  });
+
+  resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH).then((url) => {
+    assignToViewers(url);
+  }).catch(() => {});
+
+  if (typeof window !== "undefined" && !window.__ramsesAnimWatchdog) {
+    window.__ramsesAnimWatchdog = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
+        const mv = document.getElementById(id);
+        if (!mv || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
+        const rect = typeof mv.getBoundingClientRect === "function" ? mv.getBoundingClientRect() : null;
+        if (rect && (rect.width <= 0 || rect.height <= 0)) return;
+        if (mv.loaded && mv.paused) {
+          resumeModelViewerAnimation(mv, id === "liveRamsesModelViewer");
+        }
+      });
+    }, 2200);
+  }
+  if (typeof document !== "undefined" && !document.body?.dataset?.ramsesVisBound) {
+    if (document.body) document.body.dataset.ramsesVisBound = "1";
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        resumeModelViewerAnimation(document.getElementById("ramsesModelViewer"), false);
+        resumeModelViewerAnimation(document.getElementById("liveRamsesModelViewer"), true);
+      }
+    });
+  }
+}
+
+const QUIZ_BANK = [
+  {
+    catAr: "العمارة والفلك", catEn: "Architecture & Astronomy",
+    qAr: "في أي يومين تتعامد الشمس على وجه الملك رمسيس الثاني بمعبد أبو سمبل؟",
+    qEn: "On which two dates does sunlight illuminate King Ramses II's face at Abu Simbel?",
+    optsAr: ["22 فبراير و22 أكتوبر", "1 يناير و1 يوليو", "21 مارس و23 سبتمبر", "15 مايو و15 نوفمبر"],
+    optsEn: ["Feb 22 & Oct 22", "Jan 1 & Jul 1", "Mar 21 & Sep 23", "May 15 & Nov 15"],
+    correct: 0,
+    expAr: "تتعامد الشمس على قدس الأقداس يوم 22 فبراير و22 أكتوبر بدقة فلكية مذهلة.",
+    expEn: "Sunlight aligns with the inner sanctuary every February 22 and October 22."
+  },
+  {
+    catAr: "الدبلوماسية والتاريخ", catEn: "Diplomacy & History",
+    qAr: "مع أي مملكة أبرم رمسيس الثاني أول معاهدة سلام مكتوبة في التاريخ؟",
+    qEn: "With which empire did Ramses II sign humanity's oldest recorded peace treaty?",
+    optsAr: ["مملكة الحيثيين (خاتوسيلي الثالث)", "مملكة بابل", "الإمبراطورية الآشورية", "مملكة ليديا"],
+    optsEn: ["The Hittite Empire (Hattusili III)", "Babylon", "Assyria", "Lydia"],
+    correct: 0,
+    expAr: "وُقعت المعاهدة عام 1259 ق.م بعد معركة قادش ونُقشت بالهيروغليفية والمسمارية.",
+    expEn: "Signed in 1259 BCE after Kadesh in both Egyptian hieroglyphs and Akkadian cuneiform."
+  },
+  {
+    catAr: "المدن والعواصم", catEn: "Royal Capitals",
+    qAr: "ما اسم العاصمة الملكية التي أسسها رمسيس الثاني في شرق الدلتا؟",
+    qEn: "What was the grand Nile Delta capital founded by Ramses II?",
+    optsAr: ["بر-رعمسيس", "أخيتاتون", "منف", "نخب"],
+    optsEn: ["Pi-Ramesses", "Akhetaten", "Memphis", "Nekheb"],
+    correct: 0,
+    expAr: "بر-رعمسيس في قنتير بالشرقية كانت عاصمة إدارية وعسكرية مزدهرة.",
+    expEn: "Pi-Ramesses ('House of Ramses') served as his radiant diplomatic & military capital."
+  },
+  {
+    catAr: "العائلة الملكية", catEn: "Royal Court",
+    qAr: "من هي الملكة التي خصّص لها رمسيس الثاني المعبد الصغير في أبو سمبل؟",
+    qEn: "Which Great Royal Wife did Ramses II honor with the Small Temple at Abu Simbel?",
+    optsAr: ["الملكة نفرتاري", "الملكة حتشبسوت", "الملكة تيي", "الملكة نفرتيتي"],
+    optsEn: ["Queen Nefertari", "Queen Hatshepsut", "Queen Tiye", "Queen Nefertiti"],
+    correct: 0,
+    expAr: "نُقش على واجهته: «التي تشرق الشمس من أجلها» تخليداً لمحبة نفرتاري.",
+    expEn: "Inscribed 'for whom the sun shines' in honor of Queen Nefertari."
+  },
+  {
+    catAr: "المعابد والآثار", catEn: "Temples & Monuments",
+    qAr: "كم عموداً يضم بهو الأعمدة الكبرى في معبد الكرنك؟",
+    qEn: "How many colossal columns fill the Great Hypostyle Hall at Karnak?",
+    optsAr: ["134 عموداً", "42 عموداً", "70 عموداً", "200 عمود"],
+    optsEn: ["134 columns", "42 columns", "70 columns", "200 columns"],
+    correct: 0,
+    expAr: "يضم البهو الشهير 134 عموداً حجرياً عملاقاً أتمّ رمسيس الثاني معظم نقوشه.",
+    expEn: "Karnak's Great Hypostyle Hall houses 134 monumental papyrus stone columns."
+  }
+];
+
+const WISDOMS_AR = [
+  "«الحكمة ليست في كثرة الكلام، بل في بناء أثرٍ يخلّده الزمن كما خُلِّدت معابد أبو سمبل.»",
+  "«معاهدة قادش عام 1259 ق.م كانت أول ميثاق سلام مكتوب في التاريخ البشري.»",
+  "«تتعامد الشمس على قدس أقداس أبو سمبل مرتين كل عام: 22 فبراير و22 أكتوبر.»",
+  "«في بر-رعمسيس، اجتمعت الفنون والعلوم لتصنع عاصمة تليق بحضارة السبعة آلاف عام.»"
+];
+
+const WISDOMS_EN = [
+  "\"True legacy is carved not in haste, but in precision and vision—just as Abu Simbel greets the sun.\"",
+  "\"The Treaty of Kadesh (1259 BCE) stands as humanity's earliest recorded peace accord.\"",
+  "\"Sunlight enters Abu Simbel's sanctuary twice every year on February 22 and October 22.\""
+];
+
+const I18N = {
+  ar: {
+    appName: "اسأل رمسيس",
+    brandTagline: "Ask Ramses • الذكاء الملكي",
+    controlCenter: "مركز التحكم والإعدادات",
+    controlCenterShort: "مركز التحكم",
+    newChat: "محادثة جديدة",
+    chatHistory: "سجل المحادثات",
+    assistantMode: "الشخصية النشطة",
+    askRamsesGem: "اسأل رمسيس",
+    toolsSection: "الأدوات والمكتبة",
+    soleMonarchLabel: "الملك رمسيس الثاني",
+    axisLockHint: "↔ دوران أفقي",
+    installShort: "تثبيت",
+    knowledgeTitle: "مكتبة الكتب والـ RAG",
+    quizTitle: "اختبار رمسيس الفرعوني",
+    quizSub: "تحديات تفاعلية ورتب ملكية",
+    bookmarksTitle: "المحفوظات الملكية",
+    exportChat: "تصدير / طباعة المحادثة PDF",
+    exportChatSub: "حفظ المحادثة الحالية كاملة",
+    devStudioTitle: "تطوير البرنامج (Dev Studio)",
+    devStudioSub: "ضبط البحث العميق والمظهر والأوامر",
+    settingsSection: "إعدادات التطبيق والويب",
+    glassThemeLabel: "المظهر الزجاجي",
+    webSearchLabel: "دعم المعرفة الحية",
+    webSearchSub: "بحث معزز مع مراجع الكتب",
+    autoSpeakLabel: "النطق التلقائي للردود",
+    autoSpeakSub: "قراءة ردود رمسيس بالصوت",
+    voiceMale: "صوت رجل",
+    voiceFemale: "صوت امرأة",
+    notificationsPermsTitle: "الإشعارات والصلاحيات المطلوبة",
+    smartAlertsLabel: "تنبيهات رمسيس الذكية",
+    smartAlertsSub: "إشعار عند اكتمال الردود في الخلفية",
+    dailyWisdomLabel: "حكمة اليوم الفرعونية",
+    dailyWisdomSub: "تنبيه بحكمة يومية عند فتح الموقع",
+    testNotifBtn: "تجربة إشعار فوري الآن",
+    permNotif: "إذن الإشعارات",
+    permMic: "إذن الميكروفون",
+    permStorage: "التخزين المحلي (PWA)",
+    grantPermsBtn: "تفعيل وطلب الصلاحيات",
+    installWebApp: "تثبيت التطبيق على جهازك (PWA)",
+    recentChats: "أحدث المحادثات",
+    clearAll: "مسح الكل",
+    statusReady: "متصل • اسأل رمسيس",
+    geminiHeroSub: "مساعد ذكاء اصطناعي عام للبرمجة، الكتابة، والبحث السريع والعميق",
+    starterGreeting: "تحدث أو اكتب لرمسيس لمساعدتك، أو ابدأ بسؤال:",
+    deepResearchActive: "وضع البحث العميق (أولوية الكتب)",
+    imageAttached: "صورة مرفقة للتحليل",
+    inputPlaceholder: "اسأل رمسيس عن أي شيء...",
+    plusMenuTitle: "إضافات رمسيس المتقدمة",
+    deepResearchOptTitle: "بحث عميق شامل (Deep Research)",
+    deepResearchOptDesc: "أولوية الكتب الأثرية والملفات المرفوعة + تقارير وجداول مقارنة",
+    attachImageOptTitle: "إرفاق صورة للتحليل البصري",
+    attachImageOptDesc: "تحليل الآثار أو النقوش أو الصور بالذكاء الاصطناعي",
+    uploadBookOptTitle: "إضافة كتاب / ملف لـ RAG",
+    uploadBookOptDesc: "استيعاب ملفات الكتب والمستندات محلياً لاستخدامها في البحث",
+    selectModelTitle: "اختر محرك الذكاء",
+    modelHydrogenDesc: "نموذج الجيل الرابع الفائق للتحليل العميق، الرؤية البصرية، والسرعة العالية",
+    modelFastDesc: "استجابة فائقة السرعة للمحادثات اليومية والحية",
+    modelDeepDesc: "تفكير أعمق للتحليل التاريخي والبحث العميق والبرمجة",
+    modelStableDesc: "نسخة قياسية مستقرة عالية الموثوقية",
+    accountModalTitle: "الحساب ومفتاح Google AI Studio",
+    autoAiActiveTitle: "1.5M توكن يومياً من حسابك الشخصي مجاناً",
+    autoAiActiveDesc: "كل ضيف يستخدم حصته الشخصية من Google AI Studio.",
+    personalKeySectionLabel: "مفتاح Google AI Studio الشخصي",
+    openAiStudioBtn: "🔗 1. إنشاء مفتاح (AI Studio)",
+    autoPasteKeyBtn: "📋 2. لصق وتفعيل فوري",
+    saveKeyBtn: "💾 حفظ",
+    clearKeyBtn: "🗑️",
+    googleOAuthSignInBtn: "☁️ دخول Google",
+    cloudProfileLabel: "مزامنة السحابة",
+    guestStatus: "مزامنة السحابة (اختياري عبر Google)",
+    signOutBtn: "خروج",
+    royalHistoryTitle: "سجل المحادثات الملكي",
+    knowledgeHubTitle: "مكتبة الكتب الأثرية والـ RAG (18+ كتاباً)",
+    addCustomBookBtn: "＋ رفع كتاب أو ملف نصي / PDF",
+    quizModalTitle: "مسابقة رمسيس الفرعونية",
+    bookmarksModalTitle: "المحفوظات والاقتباسات الملكية",
+    devStudioModalTitle: "استوديو التطوير الذاتي (AI Dev Studio)",
+    bookWeightLabel: "أولوية الكتب في البحث العميق",
+    maxChunksLabel: "عدد المقاطع المسترجعة",
+    blueIntensityLabel: "شدة اللون الأزرق لوضع Gemini",
+    customDirectiveLabel: "توجيه إضافي دائم لشخصية الذكاء الاصطناعي",
+    saveDevSettings: "حفظ وتطبيق فوري",
+    resetDevSettings: "استعادة الافتراضي",
+    toggleStageBtn: "العرض 3D",
+    resetCamBtn: "إعادة ضبط",
+    liveVoiceTitle: "مكالمة صوتية حية (Gemini Live)",
+    liveSpeakBtn: "🎙️ بدء المكالمة",
+    liveInterruptBtn: "✋ مقاطعة",
+    liveEndBtn: "إنهاء المكالمة",
+    deepResearchBtnShort: "بحث عميق",
+    uploadImgShort: "رفع صورة",
+    stage3dLabel: "العرض 3D",
+    stage3dSub: "إظهار المجسم",
+    guestOneTapBtn: "أضف مفتاحك المجاني (1.5M توكن)",
+    widgetsOpenBtn: "ويدجتس تفاعلية (6)",
+    widgetsTitle: "ويدجتس تفاعلية",
+    widgetsSub: "6 لوحات حية",
+    widgetsModalTitle: "🧩 مركز الويدجتس التفاعلية (Ask Ramses)",
+    wOauthTitle: "🔑 مفتاح Gemini الشخصي (1.5M/يوم)",
+    wDeepResearchBtn: "🔬 بحث عميق",
+    wQuizTitle: "🏛️ مسابقة رمسيس الحية",
+    wNextBtn: "التالي ↻",
+    wAskTitle: "⚡ سؤال سريع وصوت حي",
+    wAskNowBtn: "🚀 اسأل الآن",
+    wWisdomTitle: "📜 حكمة اليوم والصوت الملكي",
+    wNextWisdomBtn: "حكمة أخرى ↻",
+    wSpeakBtn: "🔊 استمع",
+    wExplainBtn: "✨ اشرحها",
+    wDeckTitle: "🎛️ لوحة تحكم الذكاء",
+    wTimerTitle: "⏱️ مؤقت التركيز والمكتبة"
+  },
+  en: {
+    appName: "Ask Ramses",
+    brandTagline: "اسأل رمسيس • Royal AI",
+    controlCenter: "Control Center & Settings",
+    controlCenterShort: "Controls",
+    newChat: "New Chat",
+    chatHistory: "Chat History",
+    assistantMode: "Active Persona",
+    askRamsesGem: "Ask Ramses",
+    toolsSection: "Tools & Library",
+    soleMonarchLabel: "King Ramses II",
+    axisLockHint: "↔ Horizontal Orbit",
+    installShort: "Install",
+    knowledgeTitle: "Book & RAG Library",
+    quizTitle: "Pharaonic Quiz",
+    quizSub: "Interactive trivia & royal ranks",
+    bookmarksTitle: "Royal Bookmarks",
+    exportChat: "Export / Print Chat PDF",
+    exportChatSub: "Save full current conversation",
+    devStudioTitle: "AI Dev Studio",
+    devStudioSub: "Tune Deep Research, theme & directives",
+    settingsSection: "App & Web Settings",
+    glassThemeLabel: "Liquid Glass Theme",
+    webSearchLabel: "Live Knowledge Support",
+    webSearchSub: "Enhanced replies with book citations",
+    autoSpeakLabel: "Auto-Speak Replies",
+    autoSpeakSub: "Read Ramses replies aloud",
+    voiceMale: "Male Voice",
+    voiceFemale: "Female Voice",
+    notificationsPermsTitle: "Notifications & Permissions",
+    smartAlertsLabel: "Smart Response Alerts",
+    smartAlertsSub: "Notify when background replies finish",
+    dailyWisdomLabel: "Daily Pharaoh Wisdom",
+    dailyWisdomSub: "Daily wisdom alert on visit",
+    testNotifBtn: "Send Instant Test Notification",
+    permNotif: "Notifications Permission",
+    permMic: "Microphone Permission",
+    permStorage: "Local Storage (PWA)",
+    grantPermsBtn: "Request & Enable Permissions",
+    installWebApp: "Install App on Device (PWA)",
+    recentChats: "Recent Conversations",
+    clearAll: "Clear All",
+    statusReady: "Online • Ask Ramses",
+    geminiHeroSub: "General AI companion for coding, writing, fast & deep research",
+    starterGreeting: "Speak or type to ask Ramses, or start with a prompt:",
+    deepResearchActive: "Deep Research Active (Book-First)",
+    imageAttached: "Image attached for vision analysis",
+    inputPlaceholder: "Ask Ramses anything...",
+    plusMenuTitle: "Ramses Plus Actions",
+    deepResearchOptTitle: "Deep Research",
+    deepResearchOptDesc: "Book-first multi-volume synthesis with comparison tables",
+    attachImageOptTitle: "Attach Image for Vision",
+    attachImageOptDesc: "Analyze artifacts, inscriptions, or photos with AI",
+    uploadBookOptTitle: "Upload Book / Doc to RAG",
+    uploadBookOptDesc: "Ingest local TXT/MD/PDF files into searchable knowledge",
+    selectModelTitle: "Select AI Model",
+    modelHydrogenDesc: "Next-gen flagship model for deep reasoning, multimodal vision & speed",
+    modelFastDesc: "Ultra-fast responses for daily & live conversation",
+    modelDeepDesc: "Deeper reasoning for history, Deep Research & code",
+    modelStableDesc: "Reliable standard stable model",
+    accountModalTitle: "Account & Google AI Studio Key",
+    autoAiActiveTitle: "1.5M Free Daily Tokens on Your Own Account",
+    autoAiActiveDesc: "Each guest uses their own personal Google AI Studio quota.",
+    personalKeySectionLabel: "Personal AI Studio Key",
+    openAiStudioBtn: "🔗 1. Get Key (AI Studio)",
+    autoPasteKeyBtn: "📋 2. Auto-Paste",
+    saveKeyBtn: "💾 Save",
+    clearKeyBtn: "🗑️",
+    googleOAuthSignInBtn: "☁️ Google Sync",
+    cloudProfileLabel: "Cloud Sync",
+    guestStatus: "Optional Google Cloud Sync",
+    signOutBtn: "Out",
+    royalHistoryTitle: "Royal Chat History",
+    knowledgeHubTitle: "Egyptology & RAG Library (18+ Books)",
+    addCustomBookBtn: "＋ Upload Book / TXT / PDF",
+    quizModalTitle: "Pharaonic Royal Quiz",
+    bookmarksModalTitle: "Saved Royal Bookmarks",
+    devStudioModalTitle: "In-App AI Dev Studio",
+    bookWeightLabel: "Book-First Priority Weight",
+    maxChunksLabel: "Retrieved Passages Cap",
+    blueIntensityLabel: "Gemini Blue Accent Intensity",
+    customDirectiveLabel: "Persistent AI System Directive",
+    saveDevSettings: "Save & Apply Now",
+    resetDevSettings: "Reset Defaults",
+    toggleStageBtn: "3D Stage",
+    resetCamBtn: "Reset View",
+    liveVoiceTitle: "Gemini Live Voice Call",
+    liveSpeakBtn: "🎙️ Start Call",
+    liveInterruptBtn: "✋ Interrupt",
+    liveEndBtn: "End Call",
+    deepResearchBtnShort: "Deep Research",
+    uploadImgShort: "Upload Image",
+    stage3dLabel: "3D Stage",
+    stage3dSub: "Show 3D model",
+    guestOneTapBtn: "Add Free Personal Key (1.5M/day)",
+    widgetsOpenBtn: "Interactive Widgets (6)",
+    widgetsTitle: "Interactive Widgets",
+    widgetsSub: "6 live panels",
+    widgetsModalTitle: "🧩 Interactive Widgets Center (Ask Ramses)",
+    wOauthTitle: "🔑 Personal Gemini Key (1.5M/day)",
+    wDeepResearchBtn: "🔬 Deep Research",
+    wQuizTitle: "🏛️ Live Pharaonic Quiz",
+    wNextBtn: "Next ↻",
+    wAskTitle: "⚡ Quick Ask & Live Voice",
+    wAskNowBtn: "🚀 Ask Now",
+    wWisdomTitle: "📜 Royal Wisdom & Voice",
+    wNextWisdomBtn: "Another ↻",
+    wSpeakBtn: "🔊 Speak",
+    wExplainBtn: "✨ Explain",
+    wDeckTitle: "🎛️ AI Live Control Deck",
+    wTimerTitle: "⏱️ Focus Timer & Library"
+  }
+};
+
+const STARTERS = {
+  ar: [
+    "من أنت يا رمسيس العظيم؟ حدثني عن تمثالك في المتحف الكبير",
+    "حدثني عن معبد أبو سمبل ومعجزة تعامد الشمس",
+    "ما سر معركة قادش وأول معاهدة سلام في التاريخ؟",
+    "اعمل مقارنة مفصلة بين أبو سمبل ومعبد الرامسيوم بالجدول"
+  ],
+  en: [
+    "Who are you, Great Ramses? Tell me about your GEM colossus",
+    "Explain the solar alignment miracle at Abu Simbel",
+    "What happened at the Battle of Kadesh & the first peace treaty?",
+    "Compare Abu Simbel and the Ramesseum in a table"
+  ]
+};
+
+const DEFAULT_DEV_CONFIG = {
+  deepResearchBookWeightPercent: 85,
+  deepResearchMaxChunks: 24,
+  blueIntensity: 85,
+  customDirective: ""
+};
+
+function safeGetStorage(key, fallback = null) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeSetStorage(key, val) {
+  try {
+    localStorage.setItem(key, val);
+  } catch {}
+}
+
+function safeRemoveStorage(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+const state = {
+  lang: safeGetStorage(STORAGE_KEYS.LANG, "ar"),
+  theme: safeGetStorage(STORAGE_KEYS.THEME, "dark"),
+  gem: safeGetStorage(STORAGE_KEYS.GEM, "RAMSES"),
+  model: safeGetStorage(STORAGE_KEYS.MODEL, "gemini-3.1-flash-lite"),
+  voiceGender: safeGetStorage(STORAGE_KEYS.VOICE_GENDER, "MALE"),
+  autoSpeak: safeGetStorage(STORAGE_KEYS.AUTO_SPEAK) === "true",
+  webSearch: safeGetStorage(STORAGE_KEYS.WEB_SEARCH) !== "false",
+  notifEnabled: safeGetStorage(STORAGE_KEYS.NOTIF_ENABLED) !== "false",
+  dailyWisdom: safeGetStorage(STORAGE_KEYS.DAILY_WISDOM) === "true",
+  devConfig: loadJson(STORAGE_KEYS.DEV_CONFIG, { ...DEFAULT_DEV_CONFIG }),
+  sessions: loadJson(STORAGE_KEYS.SESSIONS, []),
+  messagesBySession: loadJson(STORAGE_KEYS.MESSAGES, {}),
+  bookmarks: loadJson(STORAGE_KEYS.BOOKMARKS, []),
+  customBooks: loadJson(STORAGE_KEYS.CUSTOM_BOOKS, []),
+  bundledBooks: [],
+  currentSessionId: null,
+  deepResearchMode: false,
+  attachedImageDataUrl: null,
+  attachedImageMime: null,
+  isGenerating: false,
+  quizState: null,
+  firebaseUser: null,
+  firebaseHandles: null,
+  geminiApiKey: safeGetStorage(STORAGE_KEYS.GEMINI_KEY, ""),
+  pendingGuestPrompt: null,
+  widgetState: {
+    promptIdx: 0,
+    wisdomIdx: 0,
+    quizIdx: 0,
+    quizScore: 0,
+    quizAnswered: false,
+    quizSelected: -1,
+    timerIsFocus: true,
+    timerSecs: 25 * 60,
+    timerRunning: false,
+    timerHandle: null
+  },
+  deferredInstallPrompt: null,
+  micPermissionState: "prompt"
+};
+
+function loadJson(key, fallback) {
+  try {
+    const raw = safeGetStorage(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveJson(key, val) {
+  try {
+    safeSetStorage(key, JSON.stringify(val));
+  } catch (err) {
+    console.warn("Storage quota warning:", err);
+  }
+}
+
+function uid(prefix = "id") {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// =========================================================================
+// Startup Initialization & Resuming Last Non-Empty Conversation
+// =========================================================================
+async function init() {
+  safeRemoveStorage(STORAGE_KEYS.PROXY_URL);
+  state.geminiApiKey = extractGeminiApiKey(safeGetStorage(STORAGE_KEYS.GEMINI_KEY, "")) || "";
+  try {
+    resolveStartupSession();
+    setupModelViewerStage();
+    applyThemeAndLanguage();
+    bindUI();
+    renderAll();
+  } catch (e) {
+    console.error("UI initialization warning:", e);
+  }
+  registerServiceWorker();
+  checkPermissionsStatus().catch(() => {});
+  maybeTriggerDailyWisdomOnVisit();
+  setTimeout(() => { loadBundledRagBooks(); }, 180);
+  initFirebaseWebOptional();
+}
+
+function resolveStartupSession() {
+  const savedId = safeGetStorage(STORAGE_KEYS.CURRENT_SESSION);
+  const hasMsgs = (id) => (state.messagesBySession[id] || []).length > 0;
+
+  if (savedId && state.sessions.some((s) => s.id === savedId) && hasMsgs(savedId)) {
+    state.currentSessionId = savedId;
+    return;
+  }
+  const sorted = [...state.sessions].sort((a, b) => {
+    if (Boolean(b.isPinned) !== Boolean(a.isPinned)) return b.isPinned ? 1 : -1;
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+  const nonEmpty = sorted.find((s) => hasMsgs(s.id));
+  if (nonEmpty) {
+    state.currentSessionId = nonEmpty.id;
+    safeSetStorage(STORAGE_KEYS.CURRENT_SESSION, nonEmpty.id);
+    return;
+  }
+  if (savedId && state.sessions.some((s) => s.id === savedId)) {
+    state.currentSessionId = savedId;
+    return;
+  }
+  createNewSession(false);
+}
+
+function createNewSession(switchToIt = true) {
+  const id = uid("sess");
+  const now = Date.now();
+  const title = state.lang === "ar" ? "محادثة جديدة" : "New Chat";
+  const sess = { id, title, createdAt: now, updatedAt: now, isPinned: false };
+  state.sessions.unshift(sess);
+  state.messagesBySession[id] = [];
+  saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+  saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+  if (switchToIt) {
+    state.currentSessionId = id;
+    safeSetStorage(STORAGE_KEYS.CURRENT_SESSION, id);
+    renderAll();
+  }
+}
+
+function selectSession(sessionId) {
+  if (!sessionId || state.currentSessionId === sessionId) return;
+  state.currentSessionId = sessionId;
+  safeSetStorage(STORAGE_KEYS.CURRENT_SESSION, sessionId);
+  renderAll();
+  closeDrawer();
+  closeAllModals();
+}
+
+// =========================================================================
+// Bundled 18-Book Gzip RAG Archive + Custom Uploaded Books
+// =========================================================================
+function prepareBundleIndexes(bundle) {
+  if (!bundle || !Array.isArray(bundle.chunks)) return bundle;
+  const bookTitle = bundle.book?.title || "";
+  for (const chunk of bundle.chunks) {
+    if (!chunk._normHay) {
+      chunk._normHay = normalizeText(
+        `${bookTitle} ${chunk.folderTitle || ""} ${chunk.title || ""} ${(chunk.keywords || []).join(" ")} ${chunk.content || ""}`
+      );
+    }
+  }
+  return bundle;
+}
+
+async function loadBundledRagBooks() {
+  try {
+    let jsonObj = null;
+    const ragEl = typeof document !== "undefined" ? document.getElementById("ramsesRagGzB64") : null;
+    const ragTagB64 = ragEl?.textContent?.trim() || "";
+    const embeddedRag = ragTagB64.length > 50
+      ? ragTagB64
+      : (typeof window !== "undefined" && typeof window.__RAMSES_RAG_B64__ === "string" ? window.__RAMSES_RAG_B64__ : "");
+
+    if (embeddedRag.length > 50) {
+      const bytes = await decompressGzipBase64ToBytes(embeddedRag);
+      if (bytes) {
+        jsonObj = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+      }
+    }
+    if (!jsonObj) {
+      const res = await fetch("./rag/ramses_5books_rag.pack");
+      if (!res.ok) return;
+      if ("DecompressionStream" in window && res.body) {
+        const ds = new DecompressionStream("gzip");
+        const decompressedStream = res.body.pipeThrough(ds);
+        const text = await new Response(decompressedStream).text();
+        jsonObj = JSON.parse(text);
+      }
+    }
+    if (jsonObj && Array.isArray(jsonObj.books)) {
+      state.bundledBooks = jsonObj.books.map(prepareBundleIndexes);
+      state.customBooks = (state.customBooks || []).map(prepareBundleIndexes);
+      updateBooksCountLabel();
+    }
+  } catch (e) {
+    console.warn("Bundled RAG load skipped:", e);
+  }
+}
+
+function normalizeText(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه");
+}
+
+const QUERY_STOP_WORDS = new Set([
+  "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "ذلك", "تلك",
+  "اللي", "التي", "الذي", "ايه", "إيه", "يا", "هل", "كيف", "ما", "ماذا", "لماذا",
+  "متى", "أين", "اين", "كان", "يكون", "او", "أو", "ثم", "بين", "كل", "انا", "أنا",
+  "انت", "أنت", "هو", "هي", "هم", "نحن", "لك", "لي", "له", "لها", "فيه", "فيها",
+  "the", "and", "for", "with", "that", "this", "from", "what", "when", "where",
+  "who", "why", "how", "are", "you", "your", "can", "could", "tell", "about"
+]);
+
+function tokenizeQuery(q) {
+  return normalizeText(q)
+    .split(/[^a-z0-9\u0600-\u06FF]+/)
+    .filter((w) => w.length >= 2 && !QUERY_STOP_WORDS.has(w));
+}
+
+function retrieveBookPassages(query, maxPassages = 16, perBookCap = 5) {
+  const tokens = tokenizeQuery(query);
+  if (tokens.length === 0) return [];
+  const allBundles = [...state.customBooks, ...state.bundledBooks];
+  const scored = [];
+
+  for (const bundle of allBundles) {
+    const book = bundle.book || {};
+    const chunks = bundle.chunks || [];
+    const isUserBook = Boolean(bundle.isUserBook);
+    for (const chunk of chunks) {
+      const hay = chunk._normHay || normalizeText(
+        `${book.title || ""} ${chunk.folderTitle || ""} ${chunk.title || ""} ${(chunk.keywords || []).join(" ")} ${chunk.content || ""}`
+      );
+      chunk._normHay = hay;
+      let score = isUserBook ? 2.5 : 0;
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (hay.includes(tok)) {
+          score += tok.length >= 4 ? 2.4 : 1.3;
+        }
+      }
+      if (score >= 2.2) {
+        scored.push({
+          score,
+          bookId: book.bookId || chunk.bookId || "book",
+          bookTitle: book.title || chunk.bookTitle || "Reference",
+          pageRange: chunk.pageRange || "ص 1",
+          title: chunk.title || chunk.folderTitle || "",
+          content: chunk.content || "",
+          isUserBook
+        });
+      }
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const perBookCount = {};
+  const balanced = [];
+  for (const hit of scored) {
+    const count = perBookCount[hit.bookId] || 0;
+    if (count < perBookCap) {
+      perBookCount[hit.bookId] = count + 1;
+      balanced.push(hit);
+      if (balanced.length >= maxPassages) break;
+    }
+  }
+  return balanced;
+}
+
+function autoResizeChatInput() {
+  const el = document.getElementById("chatInput");
+  if (!el) return;
+  el.style.height = "auto";
+  const next = Math.min(120, Math.max(28, el.scrollHeight || 28));
+  el.style.height = `${next}px`;
+}
+
+// =========================================================================
+// Gemini API Live Streaming (Key OR Proxy) & Instant Book Synthesis
+// =========================================================================
+async function sendMessage(rawPrompt) {
+  const prompt = rawPrompt.trim();
+  if ((!prompt && !state.attachedImageDataUrl) || state.isGenerating) return;
+
+  const isAr = state.lang === "ar";
+  const userText = prompt || (isAr ? "حلّل هذه الصورة بدقة وتفصيل" : "Analyze this image in detail");
+  const isDeepResearch = state.deepResearchMode;
+  const attachedImg = state.attachedImageDataUrl;
+  const attachedMime = state.attachedImageMime || "image/jpeg";
+
+  state.deepResearchMode = false;
+  state.attachedImageDataUrl = null;
+  state.attachedImageMime = null;
+  state.isGenerating = true;
+  autoFollowWebScroll = true;
+  const inputEl = document.getElementById("chatInput");
+  if (inputEl) {
+    inputEl.value = "";
+    inputEl.style.height = "28px";
+  }
+  const desktopInputEl = document.getElementById("desktopMessageInput");
+  if (desktopInputEl) {
+    desktopInputEl.value = "";
+  }
+  renderComposerPills();
+
+  const sid = state.currentSessionId;
+  const existingMsgs = [...(state.messagesBySession[sid] || [])];
+  const now = Date.now();
+  const userMsg = {
+    id: uid("msg"),
+    sender: "USER",
+    text: userText,
+    timestamp: now,
+    imageDataUrl: attachedImg
+  };
+  appendMessageToSession(sid, userMsg, userText.slice(0, 42));
+
+  const aiMsgId = uid("msg");
+  const aiMsg = {
+    id: aiMsgId,
+    sender: "AI",
+    persona: state.gem,
+    text: isDeepResearch
+      ? (isAr ? "🔬 مسح المكتبة الأثرية وتجميع المصادر..." : "🔬 Scanning Egyptology library & sources...")
+      : (isAr ? "⚡ جارٍ التحضير..." : "⚡ Preparing reply..."),
+    timestamp: now + 1,
+    groundingSources: []
+  };
+  appendMessageToSession(sid, aiMsg);
+  setAvatarStatus(isAr ? "جارٍ التوليد..." : "Thinking...");
+  playRamsesAnimation(["Think_HandOnChin", "Think", "Think_LookUp"], { loop: true, targetIds: ["ramsesModelViewer"] });
+
+  try {
+    const cfg = state.devConfig;
+    const maxChunks = isDeepResearch ? Number(cfg.deepResearchMaxChunks || 24) : 4;
+    const bookHits = retrieveBookPassages(userText, maxChunks, isDeepResearch ? 5 : 2);
+
+    if (isDeepResearch) {
+      const distinctBooks = new Set(bookHits.map((b) => b.bookId)).size;
+      updateMessageText(
+        sid,
+        aiMsgId,
+        isAr
+          ? `📚 تم جمع ${bookHits.length} فقرة من ${distinctBooks} كتاباً (أولوية ${cfg.deepResearchBookWeightPercent}%) — جارٍ صياغة التقرير...`
+          : `📚 Collected ${bookHits.length} passages from ${distinctBooks} volumes (${cfg.deepResearchBookWeightPercent}% priority) — synthesizing...`,
+        false
+      );
+    }
+
+    const sources = bookHits.map((h) => ({
+      title: `${h.bookTitle} • ${h.pageRange}`,
+      uri: `#book-${encodeURIComponent(h.bookId)}`
+    }));
+
+    let finalText = "";
+    if (hasValidPersonalApiKey()) {
+      state.pendingGuestPrompt = null;
+      finalText = await streamGeminiResponse({
+        prompt: userText,
+        history: existingMsgs,
+        bookHits,
+        isDeepResearch,
+        attachedImg,
+        attachedMime,
+        onChunk: (partial) => updateMessageText(sid, aiMsgId, partial, false)
+      });
+      updateMessageText(sid, aiMsgId, finalText, true);
+    } else {
+      state.pendingGuestPrompt = {
+        prompt: userText,
+        isDeepResearch,
+        attachedImg,
+        attachedMime
+      };
+      aiMsg.needsGuestOAuth = true;
+      finalText = buildOfflineBookSynthesis(userText, bookHits, isDeepResearch, isAr);
+      updateMessageText(sid, aiMsgId, finalText, true);
+      renderMessages();
+    }
+
+    updateMessageSources(sid, aiMsgId, sources);
+    persistSessionSnapshotToFirebase(sid);
+
+    if (state.autoSpeak && finalText) {
+      speakText(finalText.slice(0, 1400));
+    } else {
+      playRamsesAnimation(["Explain_OpenHands", "Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
+    }
+    if (state.notifEnabled && document.hidden) {
+      dispatchWebNotification(
+        isAr ? "👑 رد اسأل رمسيس جاهز" : "👑 Ask Ramses replied",
+        finalText.replace(/\s+/g, " ").slice(0, 140)
+      );
+    }
+  } catch (err) {
+    const errText = isAr
+      ? `حدث خطأ أثناء الاتصال: ${redactApiKey(err.message)}`
+      : `Connection error: ${redactApiKey(err.message)}`;
+    updateMessageText(sid, aiMsgId, errText, true);
+    playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
+  } finally {
+    state.isGenerating = false;
+    setAvatarStatus(isAr ? "متصل • اسأل رمسيس" : "Online • Ask Ramses");
+    if (!window.speechSynthesis?.speaking) {
+      playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
+    }
+  }
+}
+
+function extractGeminiApiKey(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const aizaMatch = s.match(/AIza[0-9A-Za-z_-]{20,}/);
+  if (aizaMatch) return aizaMatch[0];
+  const cleaned = s.replace(/\s+/g, "");
+  return cleaned.length >= 20 && !cleaned.includes("://") ? cleaned : "";
+}
+
+function hasValidPersonalApiKey() {
+  return Boolean(extractGeminiApiKey(state.geminiApiKey));
+}
+
+function redactApiKey(text) {
+  const tok = state.geminiApiKey;
+  let out = String(text || "");
+  if (tok) out = out.split(tok).join("[REDACTED_KEY]");
+  return out.replace(/AIza[0-9A-Za-z_-]{16,}/g, "[REDACTED_KEY]");
+}
+
+const deadGeminiModels = new Set();
+let verifiedFastGeminiModel = "";
+
+function resolveDirectGeminiModels(modelId, isLiveVoice = false) {
+  const candidates = [];
+  if (isLiveVoice) {
+    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
+      candidates.push(verifiedFastGeminiModel);
+    }
+    candidates.push("gemini-2.5-flash-lite");
+    candidates.push("gemini-2.5-flash");
+    candidates.push("gemini-2.0-flash");
+    const isFlashModel = modelId && modelId.includes("flash") && !modelId.includes("4-hydrogen") && !modelId.includes("3.1-flash-lite") && !modelId.includes("3.8-flash");
+    if (isFlashModel && !deadGeminiModels.has(modelId)) {
+      candidates.push(modelId);
+    }
+    if (modelId && !deadGeminiModels.has(modelId)) candidates.push(modelId);
+  } else {
+    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel) && (!modelId || deadGeminiModels.has(modelId))) {
+      candidates.push(verifiedFastGeminiModel);
+    }
+    if (modelId && !deadGeminiModels.has(modelId)) candidates.push(modelId);
+    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
+      candidates.push(verifiedFastGeminiModel);
+    }
+    candidates.push("gemini-2.5-flash");
+    candidates.push("gemini-2.5-flash-lite");
+    candidates.push("gemini-2.0-flash");
+  }
+  return candidates.filter((v, i, a) => v && !deadGeminiModels.has(v) && a.indexOf(v) === i);
+}
+
+async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 30000, parentSignal = null) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let accumulated = "";
+  let buffer = "";
+
+  const readWithTimeout = () => {
+    if (!chunkTimeoutMs) return reader.read();
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onParentAbort = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reader.cancel().catch(() => {});
+        reject(new DOMException("Aborted", "AbortError"));
+      };
+      if (parentSignal) {
+        if (parentSignal.aborted) {
+          onParentAbort();
+          return;
+        }
+        parentSignal.addEventListener("abort", onParentAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        if (parentSignal) parentSignal.removeEventListener("abort", onParentAbort);
+        reader.cancel().catch(() => {});
+        reject(new Error("STREAM_CHUNK_TIMEOUT"));
+      }, chunkTimeoutMs);
+      reader.read().then(
+        (resVal) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (parentSignal) parentSignal.removeEventListener("abort", onParentAbort);
+          resolve(resVal);
+        },
+        (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (parentSignal) parentSignal.removeEventListener("abort", onParentAbort);
+          reject(err);
+        }
+      );
+    });
+  };
+
+  while (true) {
+    const { value, done } = await readWithTimeout();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(payload);
+        const parts = parsed?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.text) {
+            accumulated += p.text;
+            onChunk(accumulated);
+          }
+        }
+      } catch {}
+    }
+  }
+  return accumulated || (isAr ? "تم استلام الاستجابة بنجاح." : "Response completed.");
+}
+
+async function streamGeminiResponse({
+  prompt,
+  history,
+  bookHits,
+  isDeepResearch,
+  attachedImg,
+  attachedMime,
+  attachedAudio = null,
+  attachedAudioMime = "audio/webm",
+  onChunk,
+  isLiveVoice = false,
+  signal = null
+}) {
+  const isAr = state.lang === "ar";
+  const personalApiKey = extractGeminiApiKey(state.geminiApiKey);
+  if (!personalApiKey) {
+    renderAuthStatus();
+    throw new Error(
+      isAr
+        ? "يرجى إضافة مفتاح Google AI Studio الشخصي (1.5M توكن يومياً) للرد السحابي المباشر."
+        : "Please add your personal Google AI Studio API key (1.5M daily tokens)."
+    );
+  }
+
+  const weight = Number(state.devConfig.deepResearchBookWeightPercent || 85);
+  const customDir = (state.devConfig.customDirective || "").trim();
+
+  const bookBlock = bookHits.length
+    ? `\n\n[ARCHAEOLOGICAL BOOK ARCHIVE CONTEXT — PRIORITY ${weight}%]:\n` +
+      bookHits.map((b, i) => `(${i + 1}) [${b.bookTitle} | ${b.pageRange}] ${b.title}: ${b.content}`).join("\n")
+    : "";
+
+  const sysInstruction = [
+    state.gem === "GEMINI_DEFAULT"
+      ? "You are Gemini, a fast, helpful modern AI assistant."
+      : "You are King Ramses II (Ask Ramses), Pharaoh of Egypt's 19th Dynasty & modern AI guide. For historical/Egyptology questions speak with regal clarity and cite provided books/pages; for modern tech/coding/general topics answer directly and accurately without forced roleplay.",
+    isLiveVoice
+      ? (isAr
+          ? "وضع المكالمة الصوتية الحية: أجب فوراً بأسلوب كلامي طبيعي ومباشر في ٢ إلى ٤ جمل واضحة بدون جداول أو تنسيق ماركداون أو رموز (# أو *)."
+          : "LIVE VOICE CALL MODE: Reply immediately in 2-4 crisp conversational sentences suited to speech aloud, without Markdown symbols or tables.")
+      : (isAr ? "أجب باللغة العربية الواضحة والمنظمة وبسرعة وإيجاز مفيد." : "Respond in clear, structured, crisp English."),
+    isDeepResearch
+      ? `DEEP RESEARCH MODE ACTIVE: Rely primarily (${weight}%+) on the Book Archive passages provided below. Produce a structured multi-section academic report with a Markdown comparison table and explicit book + page citations.`
+      : "",
+    customDir ? `USER CUSTOM DIRECTIVE: ${customDir}` : ""
+  ].filter(Boolean).join("\n") + bookBlock;
+
+  const contents = [];
+  const historySliceCount = isLiveVoice ? -4 : -6;
+  for (const m of history.slice(historySliceCount)) {
+    if (!m.text) continue;
+    contents.push({
+      role: m.sender === "USER" ? "user" : "model",
+      parts: [{ text: isLiveVoice ? String(m.text).slice(0, 600) : m.text }]
+    });
+  }
+
+  const userParts = [{ text: prompt }];
+  if (attachedImg && attachedImg.includes(",")) {
+    userParts.push({
+      inlineData: {
+        mimeType: attachedMime,
+        data: attachedImg.split(",")[1]
+      }
+    });
+  }
+  if (attachedAudio) {
+    const cleanAudioB64 = attachedAudio.includes(",") ? attachedAudio.split(",")[1] : attachedAudio;
+    userParts.push({
+      inlineData: {
+        mimeType: attachedAudioMime || "audio/webm",
+        data: cleanAudioB64
+      }
+    });
+  }
+  contents.push({ role: "user", parts: userParts });
+
+  const baseGenConfig = {
+    temperature: isDeepResearch ? 0.58 : (isLiveVoice ? 0.65 : 0.7),
+    maxOutputTokens: isDeepResearch ? 6144 : (isLiveVoice ? 420 : 2560)
+  };
+  if (isLiveVoice) {
+    baseGenConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const modelsToTry = resolveDirectGeminiModels(state.model, isLiveVoice);
+  let lastErrorMsg = "";
+  let sawRateLimit = false;
+  const firstByteTimeoutMs = isLiveVoice ? 8500 : 28000;
+  const chunkTimeoutMs = isLiveVoice ? 12000 : 35000;
+
+  for (const targetModel of modelsToTry) {
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const bodyObj = {
+      systemInstruction: { parts: [{ text: sysInstruction }] },
+      contents,
+      generationConfig: { ...baseGenConfig }
+    };
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:streamGenerateContent?alt=sse`;
+    const fetchWithTimeout = async (payloadObj) => {
+      const reqCtrl = new AbortController();
+      let timedOut = false;
+      const onParentAbort = () => reqCtrl.abort();
+      if (signal) {
+        if (signal.aborted) reqCtrl.abort();
+        else signal.addEventListener("abort", onParentAbort, { once: true });
+      }
+      const timeoutHandle = setTimeout(() => {
+        timedOut = true;
+        reqCtrl.abort();
+      }, firstByteTimeoutMs);
+      try {
+        return await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": personalApiKey
+          },
+          body: JSON.stringify(payloadObj),
+          signal: reqCtrl.signal
+        });
+      } catch (fetchErr) {
+        if (timedOut && !signal?.aborted) {
+          throw new Error("REQUEST_TIMEOUT");
+        }
+        throw fetchErr;
+      } finally {
+        clearTimeout(timeoutHandle);
+        if (signal) signal.removeEventListener("abort", onParentAbort);
+      }
+    };
+
+    try {
+      let res = await fetchWithTimeout(bodyObj);
+
+      if (res.status === 400 && bodyObj.generationConfig.thinkingConfig) {
+        delete bodyObj.generationConfig.thinkingConfig;
+        res = await fetchWithTimeout(bodyObj);
+      }
+
+      if (res.ok && res.body) {
+        const text = await consumeSseReader(res, onChunk, isAr, chunkTimeoutMs, signal);
+        verifiedFastGeminiModel = targetModel;
+        return text;
+      }
+
+      const rawErr = redactApiKey(await res.text().catch(() => ""));
+      const isInvalidKey =
+        res.status === 401 ||
+        (res.status === 400 && (/API_KEY_INVALID|API key not valid/i).test(rawErr));
+      if (isInvalidKey) {
+        throw Object.assign(
+          new Error(
+            isAr
+              ? "مفتاح Google AI Studio غير صالح أو منتهي الصلاحية. افتح 👤 وأضف مفتاحاً صحيحاً من aistudio.google.com/apikey."
+              : "Your Google AI Studio API key is invalid or expired. Tap 👤 and paste a valid key from aistudio.google.com/apikey."
+          ),
+          { fatalAuth: true }
+        );
+      }
+      if (res.status === 403) {
+        throw Object.assign(
+          new Error(
+            isAr
+              ? `تم رفض الصلاحية لمفتاح API الخاص بك (403). تأكد من تفعيل Generative Language API على حسابك: ${rawErr.slice(0, 120)}`
+              : `API key permission denied (403): ${rawErr.slice(0, 120)}`
+          ),
+          { fatalAuth: true }
+        );
+      }
+      if (res.status === 404) {
+        deadGeminiModels.add(targetModel);
+        lastErrorMsg = `HTTP 404 ${rawErr.slice(0, 140)}`;
+        continue;
+      }
+      if (res.status === 429) {
+        sawRateLimit = true;
+        lastErrorMsg = isAr
+          ? "تم تجاوز الحد المؤقت لطلبات مفتاحك الشخصي (429). انتظر ثوانٍ أو استخدم مفتاح AI Studio جديداً."
+          : "Personal API key rate limit reached (429). Please retry shortly or update your AI Studio key.";
+        continue;
+      }
+      lastErrorMsg = `HTTP ${res.status} ${rawErr.slice(0, 140)}`;
+      if (res.status >= 500) continue;
+      throw new Error(lastErrorMsg);
+    } catch (stepErr) {
+      if (stepErr?.fatalAuth || signal?.aborted || stepErr?.name === "AbortError") {
+        throw stepErr;
+      }
+      const msg = String(stepErr?.message || "");
+      if (msg === "REQUEST_TIMEOUT" || msg === "STREAM_CHUNK_TIMEOUT" || stepErr instanceof TypeError) {
+        lastErrorMsg = isAr
+          ? "انتهت مهلة انتظار الخادم، جرّب مجدداً."
+          : "Server response timed out, please retry.";
+        continue;
+      }
+      throw stepErr;
+    }
+  }
+
+  if (sawRateLimit) {
+    throw new Error(lastErrorMsg);
+  }
+  throw new Error(lastErrorMsg || (isAr ? "تعذر الوصول إلى نقطة Gemini API المباشرة." : "Failed to reach Gemini API endpoint."));
+}
+
+function buildOfflineBookSynthesis(prompt, bookHits, isDeepResearch, isAr) {
+  if (bookHits.length === 0) {
+    return isAr
+      ? `مرحباً بك في **Ask Ramses**.\n\nسؤالك: *"${prompt}"*\n\n🔑 اضغط على **أضف مفتاحك المجاني (1.5M توكن)** لفتح Google AI Studio وإنشاء مفتاحك الشخصي (1.5 مليون توكن مجاناً يومياً على حسابك)، أو اسأل سؤالاً تاريخياً للبحث الفوري في الكتب المدمجة.`
+      : `Welcome to **Ask Ramses**.\n\nYour prompt: *"${prompt}"*\n\n🔑 Tap **Add Free Personal Key (1.5M/day)** to create your own Google AI Studio key (1.5M daily tokens on your account), or ask an Egyptology question to search our indexed books locally.`;
+  }
+
+  const header = isDeepResearch
+    ? (isAr ? `### 🔬 تقرير البحث العميق من الكتب (${bookHits.length} مصادر موثقة)\n\n` : `### 🔬 Book-First Deep Research Report (${bookHits.length} cited passages)\n\n`)
+    : (isAr ? `### 📚 نتائج موثقة من مكتبة Ask Ramses\n\n` : `### 📚 Verified Results from Ask Ramses Archive\n\n`);
+
+  const summaryBullets = bookHits.slice(0, isDeepResearch ? 8 : 3).map((b) =>
+    `- **${b.bookTitle} (${b.pageRange})** — *${b.title}*: ${b.content}`
+  ).join("\n\n");
+
+  let table = "";
+  if (isDeepResearch) {
+    const rows = bookHits.slice(0, 6).map((b) =>
+      `| ${b.bookTitle.slice(0, 32)} | ${b.pageRange} | ${b.title.slice(0, 36)} |`
+    ).join("\n");
+    table = isAr
+      ? `\n\n| المرجع / الكتاب | الصفحة | المحور |\n|---|---|---|\n${rows}\n`
+      : `\n\n| Book Title | Page | Topic |\n|---|---|---|\n${rows}\n`;
+  }
+
+  return `${header}${summaryBullets}${table}\n\n${isAr ? "🔑 أضف مفتاح Google AI Studio الشخصي عبر زر (👤) للحصول على ردود Gemini كاملة بحصة 1.5M توكن يومياً على حسابك." : "🔑 Add your personal Google AI Studio key via (👤) for live Gemini generation on your 1.5M daily personal quota."}`;
+}
+
+// =========================================================================
+// Safe Markdown & Table Renderer
+// =========================================================================
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderMarkdownSafe(md) {
+  const lines = String(md || "").split("\n");
+  let html = "";
+  let inTable = false;
+  let tableHeaderDone = false;
+
+  const flushTable = () => {
+    if (inTable) {
+      html += "</tbody></table></div>";
+      inTable = false;
+      tableHeaderDone = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.startsWith("|") && line.endsWith("|")) {
+      const cells = line.slice(1, -1).split("|").map((c) => c.trim());
+      if (cells.every((c) => /^[-:]+$/.test(c))) continue;
+      if (!inTable) {
+        html += `<div class="md-table-wrap"><table class="md-table"><thead><tr>${cells.map((c) => `<th>${formatInline(c)}</th>`).join("")}</tr></thead><tbody>`;
+        inTable = true;
+        tableHeaderDone = true;
+      } else if (tableHeaderDone) {
+        html += `<tr>${cells.map((c) => `<td>${formatInline(c)}</td>`).join("")}</tr>`;
+      }
+      continue;
+    }
+    flushTable();
+    if (line.startsWith("### ")) {
+      html += `<h4 style="margin:6px 0;color:var(--accent-primary)">${formatInline(line.slice(4))}</h4>`;
+    } else if (line.startsWith("## ")) {
+      html += `<h3 style="margin:8px 0;color:var(--accent-primary)">${formatInline(line.slice(3))}</h3>`;
+    } else if (line.startsWith("- ")) {
+      html += `<div style="margin:4px 0;padding-inline-start:10px">• ${formatInline(line.slice(2))}</div>`;
+    } else if (line.length === 0) {
+      html += "<div style='height:6px'></div>";
+    } else {
+      html += `<div>${formatInline(line)}</div>`;
+    }
+  }
+  flushTable();
+  return html;
+}
+
+function formatInline(text) {
+  let safe = escapeHtml(text);
+  safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\*(.+?)\*/g, "<em>$1</em>");
+  safe = safe.replace(/`(.+?)`/g, "<code style='padding:1px 5px;border-radius:6px;background:rgba(128,128,128,0.2)'>$1</code>");
+  return safe;
+}
+
+// =========================================================================
+// Session Mutations & Persistence Helpers
+// =========================================================================
+let pendingStreamRender = null;
+let streamRafId = 0;
+
+function flushStreamDomRender() {
+  streamRafId = 0;
+  if (!pendingStreamRender) return;
+  const { sid, msgId, text } = pendingStreamRender;
+  pendingStreamRender = null;
+  if (sid !== state.currentSessionId) return;
+
+  const targetEls = document.querySelectorAll(`[data-msg-id="${msgId}"] .msg-markdown-body`);
+  if (targetEls.length > 0) {
+    const rendered = renderMarkdownSafe(text);
+    targetEls.forEach((el) => { el.innerHTML = rendered; });
+    const scroller = document.getElementById("chatScrollArea");
+    if (autoFollowWebScroll && scroller) {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+    const dScroller = document.getElementById("desktopChatScroll");
+    if (autoFollowWebScroll && dScroller) {
+      dScroller.scrollTop = dScroller.scrollHeight;
+    }
+    updateScrollToBottomVisibility();
+  } else {
+    renderMessages();
+  }
+}
+
+function appendMessageToSession(sid, msg, newTitleIfDefault = null) {
+  const arr = state.messagesBySession[sid] || [];
+  arr.push(msg);
+  state.messagesBySession[sid] = arr;
+
+  const sess = state.sessions.find((s) => s.id === sid);
+  if (sess) {
+    sess.updatedAt = msg.timestamp || Date.now();
+    if (newTitleIfDefault && (sess.title === "محادثة جديدة" || sess.title === "New Chat")) {
+      sess.title = newTitleIfDefault;
+    }
+  }
+  saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+  saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+  if (sid === state.currentSessionId) {
+    appendSingleMessageDom(msg);
+  }
+  renderRecentList();
+}
+
+function updateMessageText(sid, msgId, newText, persistNow = true) {
+  const arr = state.messagesBySession[sid] || [];
+  const target = arr.find((m) => m.id === msgId);
+  if (!target) return;
+  target.text = newText;
+  if (persistNow) {
+    saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+  }
+  if (sid !== state.currentSessionId) return;
+
+  const targetEl = document.querySelector(`[data-msg-id="${msgId}"] .msg-markdown-body`);
+  if (!targetEl) {
+    renderMessages();
+    return;
+  }
+
+  pendingStreamRender = { sid, msgId, text: newText };
+  if (persistNow) {
+    if (streamRafId && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(streamRafId);
+      streamRafId = 0;
+    }
+    flushStreamDomRender();
+  } else if (!streamRafId) {
+    if (typeof requestAnimationFrame === "function") {
+      streamRafId = requestAnimationFrame(flushStreamDomRender);
+    } else {
+      flushStreamDomRender();
+    }
+  }
+}
+
+function updateMessageSources(sid, msgId, sources) {
+  const arr = state.messagesBySession[sid] || [];
+  const target = arr.find((m) => m.id === msgId);
+  if (target) {
+    target.groundingSources = sources;
+    saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+    if (sid === state.currentSessionId) {
+      const bubbles = document.querySelectorAll(`[data-msg-id="${msgId}"] .msg-bubble`);
+      if (bubbles.length > 0 && sources && sources.length > 0) {
+        const isAr = state.lang === "ar";
+        const chipsHtml = `<div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${
+          sources.slice(0, 10).map((s) => `<span class="source-chip">📖 ${escapeHtml(s.title)}</span>`).join("")
+        }</div>`;
+        bubbles.forEach((bubble) => {
+          let srcBox = bubble.querySelector(".sources-box");
+          if (!srcBox) {
+            srcBox = document.createElement("div");
+            srcBox.className = "sources-box";
+            const actionsEl = bubble.querySelector(".msg-actions");
+            bubble.insertBefore(srcBox, actionsEl || null);
+          }
+          srcBox.innerHTML = chipsHtml;
+        });
+      } else {
+        renderMessages();
+      }
+    }
+  }
+}
+
+// =========================================================================
+// Notifications & Web Permissions
+// =========================================================================
+async function checkPermissionsStatus() {
+  const notifEl = document.getElementById("permNotifBadge");
+  const micEl = document.getElementById("permMicBadge");
+  const isAr = state.lang === "ar";
+
+  if (notifEl) {
+    if ("Notification" in window) {
+      const p = Notification.permission;
+      notifEl.textContent = p === "granted" ? (isAr ? "مسموح" : "Granted")
+        : p === "denied" ? (isAr ? "مرفوض" : "Blocked") : (isAr ? "بحاجة لموافقة" : "Ask");
+      notifEl.className = `perm-badge ${p === "granted" ? "granted" : p === "denied" ? "denied" : ""}`;
+    } else {
+      notifEl.textContent = isAr ? "غير مدعوم" : "N/A";
+    }
+  }
+
+  try {
+    if (navigator.permissions?.query) {
+      const res = await navigator.permissions.query({ name: "microphone" });
+      state.micPermissionState = res.state;
+      res.onchange = () => checkPermissionsStatus();
+    }
+  } catch {}
+
+  if (micEl) {
+    const m = state.micPermissionState;
+    micEl.textContent = m === "granted" ? (isAr ? "مسموح" : "Granted")
+      : m === "denied" ? (isAr ? "مرفوض" : "Blocked") : (isAr ? "عند الاستخدام" : "On Demand");
+    micEl.className = `perm-badge ${m === "granted" ? "granted" : m === "denied" ? "denied" : ""}`;
+  }
+
+  if (typeof window.__refreshDesktopDrawer === "function") {
+    window.__refreshDesktopDrawer();
+  }
+}
+
+async function requestAllWebPermissions() {
+  const isAr = state.lang === "ar";
+  if ("Notification" in window && Notification.permission !== "granted") {
+    await Notification.requestPermission();
+  }
+  if (navigator.mediaDevices?.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      state.micPermissionState = "granted";
+    } catch {
+      state.micPermissionState = "denied";
+    }
+  }
+  await checkPermissionsStatus();
+  showDynamicIsland(
+    isAr ? "🛡️ تم تحديث الصلاحيات" : "🛡️ Permissions Updated",
+    isAr ? "تم فحص صلاحيات الإشعارات والميكروفون والتخزين المحلي." : "Notification, microphone, and storage permissions verified."
+  );
+}
+
+async function dispatchWebNotification(title, body) {
+  showDynamicIsland(title, body);
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      await reg.showNotification(title, {
+        body,
+        icon: "./icons/icon-192.png",
+        badge: "./icons/icon-192.png"
+      });
+    } else {
+      new Notification(title, { body, icon: "./icons/icon-192.png" });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function maybeTriggerDailyWisdomOnVisit() {
+  if (!state.notifEnabled || !state.dailyWisdom) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (safeGetStorage(STORAGE_KEYS.LAST_WISDOM_DAY) === today) return;
+  safeSetStorage(STORAGE_KEYS.LAST_WISDOM_DAY, today);
+  const pool = state.lang === "ar" ? WISDOMS_AR : WISDOMS_EN;
+  const wisdom = pool[new Date().getDate() % pool.length];
+  dispatchWebNotification(
+    state.lang === "ar" ? "🏛️ حكمة رمسيس اليومية" : "🏛️ Daily Royal Wisdom",
+    wisdom
+  );
+}
+
+let bannerTimer = null;
+function showDynamicIsland(title, msg) {
+  const el = document.getElementById("inAppBanner");
+  document.getElementById("inAppBannerTitle").textContent = title;
+  document.getElementById("inAppBannerMsg").textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => el.classList.add("hidden"), 4200);
+}
+
+// =========================================================================
+// Speech Recognition & Speech Synthesis (Voice I/O)
+// =========================================================================
+async function ensureMicAccess() {
+  const isAr = state.lang === "ar";
+  if (navigator.mediaDevices?.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      state.micPermissionState = "granted";
+      checkPermissionsStatus();
+      return true;
+    } catch {
+      state.micPermissionState = "denied";
+      checkPermissionsStatus();
+      showDynamicIsland(
+        "🎙️",
+        isAr ? "يرجى السماح بصلاحية الميكروفون من إعدادات المتصفح" : "Please allow microphone access in browser settings"
+      );
+      return false;
+    }
+  }
+  return true;
+}
+
+let activeRecognition = null;
+function setMicButtonsRecordingState(isRec) {
+  const mobileBtn = document.getElementById("micVoiceBtn");
+  const desktopBtn = document.getElementById("desktopMicBtn");
+  if (mobileBtn) {
+    mobileBtn.classList.toggle("listening", isRec);
+    mobileBtn.setAttribute("aria-pressed", String(isRec));
+  }
+  if (desktopBtn) {
+    desktopBtn.classList.toggle("listening", isRec);
+    desktopBtn.classList.toggle("recording", isRec);
+    desktopBtn.setAttribute("aria-pressed", String(isRec));
+    desktopBtn.textContent = isRec ? "■" : "🎙";
+  }
+}
+
+async function toggleVoiceInput() {
+  const isAr = state.lang === "ar";
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showDynamicIsland("🎙️", isAr ? "متصفحك لا يدعم الإملاء الصوتي المباشر" : "Speech recognition not supported in this browser");
+    return;
+  }
+  if (activeRecognition) {
+    activeRecognition.stop();
+    activeRecognition = null;
+    setMicButtonsRecordingState(false);
+    return;
+  }
+  const hasMic = await ensureMicAccess();
+  if (!hasMic) return;
+
+  const rec = new SpeechRec();
+  rec.lang = isAr ? "ar-EG" : "en-US";
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    const transcript = Array.from(e.results).map((r) => r[0].transcript).join("");
+    const mobInp = document.getElementById("chatInput");
+    const deskInp = document.getElementById("desktopMessageInput");
+    if (mobInp) mobInp.value = transcript;
+    if (deskInp) deskInp.value = transcript;
+  };
+  rec.onend = () => {
+    setMicButtonsRecordingState(false);
+    activeRecognition = null;
+    checkPermissionsStatus();
+  };
+  rec.onerror = (ev) => {
+    setMicButtonsRecordingState(false);
+    activeRecognition = null;
+    if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+      showDynamicIsland("🎙️", isAr ? "تم رفض إذن الميكروفون" : "Microphone permission denied");
+    }
+  };
+  activeRecognition = rec;
+  setMicButtonsRecordingState(true);
+  rec.start();
+}
+
+let cachedVoices = [];
+function refreshTtsVoices() {
+  if (!("speechSynthesis" in window) || typeof window.speechSynthesis.getVoices !== "function") return;
+  cachedVoices = window.speechSynthesis.getVoices() || [];
+}
+if (typeof window !== "undefined" && "speechSynthesis" in window) {
+  refreshTtsVoices();
+  if ("onvoiceschanged" in window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = refreshTtsVoices;
+  }
+}
+
+let activeUtterances = [];
+let ttsQueue = [];
+let ttsCurrentItem = null;
+let ttsDispatchTimer = null;
+let ttsCurrentSegTimer = null;
+let ttsLastCancelAt = 0;
+let speechSessionSeq = 0;
+let speechKeepAliveTimer = null;
+let speechUnlockedByGesture = false;
+
+function unlockSpeechSynthesisSync(fromGesture = false) {
+  if (!("speechSynthesis" in window)) return;
+  try {
+    refreshTtsVoices();
+    const synth = window.speechSynthesis;
+    if (synth.paused) synth.resume();
+    if (fromGesture && !speechUnlockedByGesture && !synth.speaking && !synth.pending && !ttsCurrentItem && ttsQueue.length === 0) {
+      const prime = new SpeechSynthesisUtterance(" ");
+      prime.volume = 0;
+      prime.rate = 10;
+      prime.lang = state.lang === "ar" ? "ar-EG" : "en-US";
+      synth.speak(prime);
+      speechUnlockedByGesture = true;
+    }
+  } catch {}
+}
+
+function stopAllSpeech() {
+  speechSessionSeq++;
+  ttsQueue = [];
+  ttsCurrentItem = null;
+  if (ttsDispatchTimer) { clearTimeout(ttsDispatchTimer); ttsDispatchTimer = null; }
+  if (ttsCurrentSegTimer) { clearTimeout(ttsCurrentSegTimer); ttsCurrentSegTimer = null; }
+  if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
+  activeUtterances = [];
+  if ("speechSynthesis" in window) {
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending || synth.paused) {
+        synth.cancel();
+        ttsLastCancelAt = Date.now();
+      }
+    } catch {}
+  }
+}
+
+function pickBestNaturalVoice(isAr, voiceGender, preferLocal = true) {
+  if (!cachedVoices.length) refreshTtsVoices();
+  const langPrefix = isAr ? "ar" : "en";
+  const matchingLang = cachedVoices.filter((v) => (v.lang || "").toLowerCase().startsWith(langPrefix));
+  if (!matchingLang.length) return null;
+
+  const isFemale = voiceGender === "FEMALE";
+  const femaleHints = ["salma", "hoda", "laila", "amira", "zeina", "rana", "maryam", "aria", "jenny", "ava", "samantha", "female", "woman", "natural"];
+  const maleHints = ["shakir", "hamed", "maged", "tarik", "omar", "naayf", "guy", "andrew", "daniel", "male", "man", "natural"];
+  const preferredHints = isFemale ? femaleHints : maleHints;
+
+  let best = null;
+  let bestScore = -1;
+  for (const v of matchingLang) {
+    const name = `${v.name || ""} ${v.voiceURI || ""}`.toLowerCase();
+    let score = 0;
+    if (preferLocal && v.localService) score += 15;
+    if (name.includes("natural") || name.includes("online") || name.includes("neural") || name.includes("google")) score += 4;
+    if (isAr && (v.lang || "").toLowerCase().includes("eg")) score += 4;
+    if (!isAr && (v.lang || "").toLowerCase().includes("us")) score += 3;
+    for (const h of preferredHints) {
+      if (name.includes(h)) score += 3;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = v;
+    }
+  }
+  return best || matchingLang[0];
+}
+
+function splitTextForSpeech(cleanText) {
+  const rawChunks = cleanText
+    .split(/(?<=[.!?؟،\n])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const merged = [];
+  let buf = "";
+  for (const part of rawChunks) {
+    if ((buf + " " + part).length <= 165) {
+      buf = buf ? `${buf} ${part}` : part;
+    } else {
+      if (buf) merged.push(buf);
+      buf = part.slice(0, 180);
+    }
+  }
+  if (buf) merged.push(buf);
+  return merged.length ? merged : [cleanText.slice(0, 180)];
+}
+
+function cleanSpeechText(text) {
+  return String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[#*_`>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function pumpTtsQueue() {
+  if (!("speechSynthesis" in window)) return;
+  if (ttsCurrentItem || ttsDispatchTimer) return;
+
+  const synth = window.speechSynthesis;
+  while (ttsQueue.length && ttsQueue[0].seq !== speechSessionSeq) {
+    ttsQueue.shift();
+  }
+  if (!ttsQueue.length) {
+    if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
+    setTimeout(() => {
+      if (!ttsCurrentItem && !ttsQueue.length && !synth.speaking && !synth.pending) {
+        playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true });
+      }
+    }, 80);
+    return;
+  }
+
+  const sinceCancel = Date.now() - ttsLastCancelAt;
+  if (sinceCancel < 70) {
+    ttsDispatchTimer = setTimeout(() => {
+      ttsDispatchTimer = null;
+      pumpTtsQueue();
+    }, 70 - sinceCancel);
+    return;
+  }
+
+  const item = ttsQueue.shift();
+  if (item.seq !== speechSessionSeq) {
+    pumpTtsQueue();
+    return;
+  }
+
+  ttsCurrentItem = item;
+  const isAr = item.isAr;
+  const selectedVoice = item.useDefaultVoice ? null : pickBestNaturalVoice(isAr, state.voiceGender, true);
+  playRamsesAnimation(["Explain_Storytelling", "Explain_OpenHands", "Explain_Teacher"], { loop: true });
+
+  try {
+    if (synth.paused) synth.resume();
+  } catch {}
+
+  if (!speechKeepAliveTimer) {
+    speechKeepAliveTimer = setInterval(() => {
+      if (!ttsCurrentItem && !ttsQueue.length && !synth.speaking && !synth.pending) {
+        clearInterval(speechKeepAliveTimer);
+        speechKeepAliveTimer = null;
+        return;
+      }
+      try {
+        if (synth.paused) synth.resume();
+      } catch {}
+    }, 2800);
+  }
+
+  const utt = new SpeechSynthesisUtterance(item.seg);
+  utt.lang = selectedVoice?.lang || (isAr ? "ar-EG" : "en-US");
+  if (selectedVoice) utt.voice = selectedVoice;
+  utt.rate = isAr ? 1.04 : 1.05;
+  utt.pitch = state.voiceGender === "FEMALE" ? 1.08 : 0.92;
+  utt.volume = 1;
+  activeUtterances.push(utt);
+
+  let started = false;
+  let settled = false;
+  let startWatchdog = null;
+
+  const settleCurrent = (skipCallback = false) => {
+    if (settled) return;
+    settled = true;
+    if (startWatchdog) { clearTimeout(startWatchdog); startWatchdog = null; }
+    if (ttsCurrentSegTimer) { clearTimeout(ttsCurrentSegTimer); ttsCurrentSegTimer = null; }
+    const pos = activeUtterances.indexOf(utt);
+    if (pos >= 0) activeUtterances.splice(pos, 1);
+    if (ttsCurrentItem === item) ttsCurrentItem = null;
+
+    if (!skipCallback && item.seq === speechSessionSeq && item.isLastOfBatch && typeof item.onEnd === "function") {
+      try { item.onEnd(); } catch {}
+    }
+    pumpTtsQueue();
+  };
+
+  startWatchdog = setTimeout(() => {
+    if (started || settled || item.seq !== speechSessionSeq) return;
+    if (selectedVoice && !item.useDefaultVoice) {
+      try {
+        synth.cancel();
+        ttsLastCancelAt = Date.now();
+      } catch {}
+      ttsQueue.unshift({ ...item, useDefaultVoice: true });
+      settleCurrent(true);
+      return;
+    }
+    if (!synth.speaking && !synth.pending) {
+      settleCurrent(false);
+    }
+  }, 950);
+
+  // Unconditional wall-clock cap prevents Chrome stuck synth.pending from freezing Live Call
+  const maxSegMs = Math.max(9500, Math.min(28000, item.seg.length * 145 + 3500));
+  ttsCurrentSegTimer = setTimeout(() => {
+    if (!settled) {
+      try {
+        if (item.seq === speechSessionSeq && (synth.speaking || synth.pending)) {
+          synth.cancel();
+          ttsLastCancelAt = Date.now();
+        }
+      } catch {}
+      settleCurrent(false);
+    }
+  }, maxSegMs);
+
+  utt.onstart = () => {
+    started = true;
+    if (startWatchdog) { clearTimeout(startWatchdog); startWatchdog = null; }
+    if (item.seq === speechSessionSeq && item.isFirstOfBatch && typeof item.onStart === "function") {
+      try { item.onStart(); } catch {}
+    }
+  };
+  utt.onend = () => settleCurrent(false);
+  utt.onerror = () => settleCurrent(false);
+
+  try {
+    synth.speak(utt);
+  } catch {
+    settleCurrent(false);
+  }
+}
+
+function speakText(text, options = {}) {
+  const { onStart = null, onEnd = null, queue = false } = options;
+  if (!("speechSynthesis" in window)) {
+    if (typeof onEnd === "function") onEnd();
+    return;
+  }
+  const clean = cleanSpeechText(text);
+  if (!clean) {
+    if (typeof onEnd === "function") onEnd();
+    return;
+  }
+
+  if (!queue) {
+    stopAllSpeech();
+  }
+  speechUnlockedByGesture = true;
+
+  const isAr = state.lang === "ar";
+  const seq = speechSessionSeq;
+  const segments = splitTextForSpeech(clean.slice(0, 1600));
+  segments.forEach((seg, idx) => {
+    ttsQueue.push({
+      seg,
+      isAr,
+      seq,
+      isFirstOfBatch: idx === 0,
+      isLastOfBatch: idx === segments.length - 1,
+      useDefaultVoice: false,
+      onStart,
+      onEnd
+    });
+  });
+  pumpTtsQueue();
+}
+
+// =========================================================================
+// Personal Google AI Studio API Key (1.5M/day) & Optional Cloud History Sync
+// =========================================================================
+async function initFirebaseWebOptional() {
+  try {
+    const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
+    ]);
+
+    const oauthApp = initializeApp(OAUTH_FIREBASE_CONFIG);
+    const fsApp = initializeApp(FIREBASE_CONFIG, "ramses-cloud-sync");
+
+    const auth = authMod.getAuth(oauthApp);
+    const db = fsMod.getFirestore(fsApp, FIRESTORE_DB_ID);
+    state.firebaseHandles = { auth, authMod, db, fsMod };
+
+    authMod.onAuthStateChanged(auth, async (user) => {
+      state.firebaseUser = user || null;
+      renderAuthStatus();
+      if (user) {
+        await pullFirestoreSessions(user.uid);
+      }
+    });
+    renderAuthStatus();
+  } catch (e) {
+    console.warn("Firebase Web SDK offline fallback:", e);
+  }
+}
+
+async function replayPendingGuestPromptIfAny() {
+  const pending = state.pendingGuestPrompt;
+  if (!pending || state.isGenerating || !hasValidPersonalApiKey()) return;
+  state.pendingGuestPrompt = null;
+  if (pending.attachedImg) {
+    state.attachedImageDataUrl = pending.attachedImg;
+    state.attachedImageMime = pending.attachedMime || "image/jpeg";
+  }
+  state.deepResearchMode = Boolean(pending.isDeepResearch);
+  await sendMessage(pending.prompt);
+}
+
+function savePersonalApiKey(rawInput) {
+  const isAr = state.lang === "ar";
+  const cleaned = extractGeminiApiKey(rawInput);
+  if (!cleaned) {
+    showDynamicIsland(
+      "⚠️ API Key",
+      isAr ? "يرجى إدخال مفتاح Google AI Studio صالح يبدأ بـ AIza" : "Please enter a valid Google AI Studio key (starts with AIza)"
+    );
+    return false;
+  }
+  state.geminiApiKey = cleaned;
+  safeSetStorage(STORAGE_KEYS.GEMINI_KEY, cleaned);
+  renderAuthStatus();
+  renderMessages();
+  renderWebWidgetsHub();
+  if (!document.getElementById("accountApiModal")?.classList.contains("hidden")) {
+    closeAllModals();
+  }
+  showDynamicIsland(
+    "🔑 Google AI Studio",
+    isAr ? "تم تفعيل مفتاحك الشخصي (1.5M توكن يومياً على حسابك)" : "Personal AI Studio key active (1.5M tokens/day)"
+  );
+  replayPendingGuestPromptIfAny();
+  return true;
+}
+
+function clearPersonalApiKey() {
+  const isAr = state.lang === "ar";
+  state.geminiApiKey = "";
+  safeRemoveStorage(STORAGE_KEYS.GEMINI_KEY);
+  const input = document.getElementById("apiKeyInput");
+  if (input) input.value = "";
+  renderAuthStatus();
+  renderMessages();
+  renderWebWidgetsHub();
+  showDynamicIsland("🗑️", isAr ? "تم مسح المفتاح الشخصي" : "Personal API key cleared");
+}
+
+async function autoPastePersonalApiKeyFromClipboard() {
+  const isAr = state.lang === "ar";
+  try {
+    if (!navigator.clipboard?.readText) {
+      openModal("accountApiModal");
+      document.getElementById("apiKeyInput")?.focus();
+      return false;
+    }
+    const clipText = await navigator.clipboard.readText();
+    const extracted = extractGeminiApiKey(clipText);
+    if (extracted) {
+      return savePersonalApiKey(extracted);
+    }
+    openModal("accountApiModal");
+    showDynamicIsland(
+      "📋",
+      isAr ? "انسخ المفتاح من Google AI Studio أولاً ثم اضغط لصق" : "Copy your key from Google AI Studio first, then click Auto-Paste"
+    );
+    return false;
+  } catch {
+    openModal("accountApiModal");
+    document.getElementById("apiKeyInput")?.focus();
+    return false;
+  }
+}
+
+async function signInWithGoogleWeb() {
+  const isAr = state.lang === "ar";
+  if (!state.firebaseHandles?.auth || !state.firebaseHandles?.authMod) {
+    showDynamicIsland(
+      "⚠️ Cloud Sync",
+      isAr ? "خدمة مزامنة Google غير متاحة حالياً" : "Google cloud sync unavailable offline"
+    );
+    return;
+  }
+  try {
+    const { auth, authMod } = state.firebaseHandles;
+    const provider = new authMod.GoogleAuthProvider();
+    provider.addScope("email");
+    provider.addScope("profile");
+    await authMod.signInWithPopup(auth, provider);
+    renderAuthStatus();
+    renderWebWidgetsHub();
+    showDynamicIsland(
+      "☁️ Cloud Sync",
+      isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
+    );
+  } catch (e) {
+    const code = e?.code || "";
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+      return;
+    }
+    showDynamicIsland("⚠️ Cloud Sync", redactApiKey(e?.message || "Google sign-in failed"));
+  }
+}
+
+async function signOutWeb() {
+  if (state.firebaseHandles?.auth && state.firebaseHandles?.authMod) {
+    await state.firebaseHandles.authMod.signOut(state.firebaseHandles.auth).catch(() => {});
+  }
+  state.firebaseUser = null;
+  renderAuthStatus();
+  renderWebWidgetsHub();
+}
+
+async function persistSessionSnapshotToFirebase(sid) {
+  if (!state.firebaseUser || !state.firebaseHandles) return;
+  try {
+    const { db, fsMod } = state.firebaseHandles;
+    const uid = state.firebaseUser.uid;
+    const sess = state.sessions.find((s) => s.id === sid);
+    if (!sess) return;
+    await fsMod.setDoc(fsMod.doc(db, "users", uid, "chat_sessions", sid), {
+      title: sess.title,
+      updatedAt: sess.updatedAt,
+      createdAt: sess.createdAt,
+      isPinned: Boolean(sess.isPinned)
+    }, { merge: true });
+    const msgs = state.messagesBySession[sid] || [];
+    for (const m of msgs.slice(-4)) {
+      await fsMod.setDoc(fsMod.doc(db, "users", uid, "chat_sessions", sid, "messages", m.id), {
+        sender: m.sender === "USER" ? "USER" : "RAMSES",
+        text: m.text || "",
+        timestamp: m.timestamp || Date.now(),
+        responderPersona: m.persona || "RAMSES"
+      }, { merge: true });
+    }
+  } catch {}
+}
+
+async function pullFirestoreSessions(uid) {
+  if (!state.firebaseHandles) return;
+  try {
+    const { db, fsMod } = state.firebaseHandles;
+    const snap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "chat_sessions"));
+    let mergedCount = 0;
+    for (const d of snap.docs) {
+      if (!state.sessions.some((s) => s.id === d.id)) {
+        const data = d.data();
+        state.sessions.push({
+          id: d.id,
+          title: data.title || "Cloud Chat",
+          createdAt: Number(data.createdAt || Date.now()),
+          updatedAt: Number(data.updatedAt || Date.now()),
+          isPinned: Boolean(data.isPinned)
+        });
+        const msgsSnap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "chat_sessions", d.id, "messages"));
+        state.messagesBySession[d.id] = msgsSnap.docs.map((m) => {
+          const md = m.data();
+          return {
+            id: m.id,
+            sender: md.sender === "USER" ? "USER" : "AI",
+            text: md.text || "",
+            timestamp: Number(md.timestamp || 0),
+            persona: md.responderPersona || "RAMSES"
+          };
+        }).sort((a, b) => a.timestamp - b.timestamp);
+        mergedCount++;
+      }
+    }
+    if (mergedCount > 0) {
+      saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+      saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+      renderRecentList();
+    }
+  } catch {}
+}
+
+// =========================================================================
+// Rendering & Interactive UI Bindings
+// =========================================================================
+function syncModelViewerStageHost() {
+  const mv = document.getElementById("ramsesModelViewer");
+  const desktopHost = document.getElementById("glb-canvas-container");
+  const desktopOrb = document.getElementById("desktopGeminiOrb");
+  if (!mv) return;
+
+  const isRamses = state.gem === "RAMSES";
+  mv.classList.toggle("hidden", !isRamses);
+  if (desktopOrb) desktopOrb.classList.toggle("hidden", isRamses);
+
+  if (desktopHost && mv.parentElement !== desktopHost) {
+    desktopHost.prepend(mv);
+  }
+  enforceLockedNoZoomNoAutoRotate(mv, false);
+  ensureModelViewerShadowAlignment(mv);
+  if (!mv.getAttribute("src") && !__cachedGlbPromise) {
+    setupModelViewerStage();
+  } else if (isRamses) {
+    requestAnimationFrame(() => {
+      if (typeof mv.updateFraming === "function") mv.updateFraming();
+      resumeModelViewerAnimation(mv, false);
+    });
+  }
+}
+
+function applyThemeAndLanguage() {
+  const isAr = state.lang === "ar";
+  document.documentElement.lang = isAr ? "ar" : "en";
+  document.documentElement.dir = isAr ? "rtl" : "ltr";
+
+  document.body.classList.toggle("theme-light", state.theme === "light");
+  document.body.classList.toggle("theme-dark", state.theme !== "light");
+  document.body.classList.toggle("gem-gemini", state.gem !== "RAMSES");
+  document.body.classList.toggle("gem-ramses", state.gem === "RAMSES");
+
+  const dict = I18N[state.lang] || I18N.ar;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (dict[key]) el.textContent = dict[key];
+  });
+  const desktopInp = document.getElementById("desktopMessageInput");
+  if (desktopInp) desktopInp.placeholder = dict.inputPlaceholder;
+
+  const deskStageStatus = document.getElementById("desktopStageStatusText");
+  if (deskStageStatus) {
+    deskStageStatus.textContent = state.gem === "RAMSES" ? "GLB STAGE READY" : "GEMINI BLUE READY";
+  }
+
+  const railPersonaIcon = document.querySelector("#ccRailPersonaBtn .widget-icon");
+  if (railPersonaIcon) {
+    railPersonaIcon.textContent = state.gem === "RAMSES" ? "👑" : "✦";
+  }
+
+  syncModelViewerStageHost();
+
+  const statusChip = document.getElementById("avatarStatusLabel");
+  if (statusChip && !state.isGenerating) {
+    statusChip.textContent = state.gem === "RAMSES"
+      ? dict.statusReady
+      : (isAr ? "متصل • Gemini Blue" : "Online • Gemini Blue");
+  }
+
+  if (typeof window.__refreshDesktopDrawer === "function") {
+    window.__refreshDesktopDrawer();
+  }
+}
+
+function renderAll() {
+  renderStarters();
+  renderMessages();
+  renderRecentList();
+  renderComposerPills();
+  renderAuthStatus();
+  updateBooksCountLabel();
+  const bmSub = document.getElementById("bookmarksCountSub");
+  if (bmSub) {
+    bmSub.textContent = state.lang === "ar"
+      ? `${state.bookmarks.length} مقتبس محفوظ`
+      : `${state.bookmarks.length} saved bookmarks`;
+  }
+  if (typeof window.__refreshDesktopDrawer === "function") {
+    window.__refreshDesktopDrawer();
+  }
+}
+
+function updateBooksCountLabel() {
+  const total = state.bundledBooks.length + state.customBooks.length || 18;
+  const subEl = document.getElementById("booksCountSub");
+  if (subEl) {
+    subEl.textContent = state.lang === "ar" ? `${total} كتاباً مفهرساً + رفع ملفات` : `${total} indexed books + uploads`;
+  }
+  if (typeof window.__refreshDesktopDrawer === "function") {
+    window.__refreshDesktopDrawer();
+  }
+}
+
+function renderStarters() {
+  const prompts = STARTERS[state.lang] || STARTERS.en;
+  const wrap = document.getElementById("starterChips");
+  if (wrap) {
+    wrap.innerHTML = "";
+    for (const text of prompts) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "starter-chip";
+      btn.innerHTML = `<span>✦</span><span>${escapeHtml(text)}</span>`;
+      btn.addEventListener("click", () => sendMessage(text));
+      wrap.appendChild(btn);
+    }
+  }
+  const deskWrap = document.getElementById("desktopStarterChips");
+  if (deskWrap) {
+    deskWrap.innerHTML = "";
+    for (const text of prompts.slice(0, 4)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "starter-chip";
+      btn.innerHTML = `<span>✦</span><span>${escapeHtml(text)}</span>`;
+      btn.addEventListener("click", () => sendMessage(text));
+      deskWrap.appendChild(btn);
+    }
+  }
+}
+
+function buildMessageRowElement(m) {
+  const isAr = state.lang === "ar";
+  const row = document.createElement("div");
+  row.className = `msg-row ${m.sender === "USER" ? "user" : "ai"}`;
+  row.setAttribute("data-msg-id", m.id);
+
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble";
+
+  const label = m.sender === "USER"
+    ? (isAr ? "أنت" : "You")
+    : (m.persona === "GEMINI_DEFAULT" ? "Gemini" : (isAr ? "الملك رمسيس" : "King Ramses"));
+
+  let inner = `<div class="msg-meta-header"><span>${escapeHtml(label)}</span></div>`;
+  if (m.imageDataUrl) {
+    inner += `<img class="msg-img-preview" src="${m.imageDataUrl}" alt="Attachment" />`;
+  }
+  inner += `<div class="msg-markdown-body">${renderMarkdownSafe(m.text)}</div>`;
+
+  if (m.groundingSources && m.groundingSources.length > 0) {
+    inner += `<div class="sources-box"><div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${
+      m.groundingSources.slice(0, 10).map((s) => `<span class="source-chip">📖 ${escapeHtml(s.title)}</span>`).join("")
+    }</div></div>`;
+  }
+
+  if (m.sender !== "USER") {
+    inner += `<div class="msg-actions">
+      <button class="msg-act-btn speak-act" type="button">🔊 ${isAr ? "استماع" : "Speak"}</button>
+      <button class="msg-act-btn stop-speak-act" type="button">⏸️ ${isAr ? "إيقاف" : "Pause"}</button>
+      <button class="msg-act-btn copy-act" type="button">📋 ${isAr ? "نسخ" : "Copy"}</button>
+      <button class="msg-act-btn bookmark-act" type="button">🔖 ${isAr ? "حفظ" : "Save"}</button>
+    </div>`;
+  }
+
+  bubble.innerHTML = inner;
+  bubble.querySelector(".speak-act")?.addEventListener("click", () => {
+    unlockSpeechSynthesisSync(true);
+    speakText(m.text);
+  });
+  bubble.querySelector(".stop-speak-act")?.addEventListener("click", () => {
+    stopAllSpeech();
+  });
+  bubble.querySelector(".copy-act")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(m.text || "");
+    showDynamicIsland("📋", isAr ? "تم نسخ النص" : "Copied to clipboard");
+  });
+  bubble.querySelector(".bookmark-act")?.addEventListener("click", () => {
+    if (!state.bookmarks.some((b) => b.messageId === m.id)) {
+      state.bookmarks.unshift({ id: uid("bm"), messageId: m.id, text: m.text, timestamp: Date.now() });
+      saveJson(STORAGE_KEYS.BOOKMARKS, state.bookmarks);
+      renderAll();
+      showDynamicIsland("🔖", isAr ? "حُفظت في المحفوظات الملكية" : "Saved to Royal Bookmarks");
+    }
+  });
+
+  row.appendChild(bubble);
+  return row;
+}
+
+function appendSingleMessageDom(m) {
+  const msgs = state.messagesBySession[state.currentSessionId] || [];
+  const starterView = document.getElementById("starterView");
+  const banner = document.getElementById("historyTopBanner");
+  const list = document.getElementById("messagesList");
+  const dStarter = document.getElementById("desktopStarterView");
+  const dBanner = document.getElementById("desktopHistoryTopBanner");
+  const dList = document.getElementById("desktopMessagesList");
+  const isAr = state.lang === "ar";
+  const bannerLabel = isAr
+    ? `محادثة مستأنفة من السجل (${msgs.length}) • عرض الأرشيف`
+    : `Resumed from local history (${msgs.length}) • Open Archive`;
+
+  if (starterView) starterView.classList.toggle("hidden", msgs.length > 0);
+  if (banner) banner.classList.toggle("hidden", msgs.length === 0);
+  if (dStarter) dStarter.classList.toggle("hidden", msgs.length > 0);
+  if (dBanner) dBanner.classList.toggle("hidden", msgs.length === 0);
+  document.getElementById("desktopWorkspace")?.classList.toggle("mobile-has-messages", msgs.length > 0);
+  if (msgs.length > 0) {
+    const hb = document.getElementById("historyBannerText");
+    const dhb = document.getElementById("desktopHistoryBannerText");
+    if (hb) hb.textContent = bannerLabel;
+    if (dhb) dhb.textContent = bannerLabel;
+  }
+
+  if (list) list.appendChild(buildMessageRowElement(m));
+  if (dList) dList.appendChild(buildMessageRowElement(m));
+
+  const scroller = document.getElementById("chatScrollArea");
+  if (autoFollowWebScroll && scroller) {
+    scroller.scrollTop = scroller.scrollHeight;
+  }
+  const dScroller = document.getElementById("desktopChatScroll");
+  if (autoFollowWebScroll && dScroller) {
+    dScroller.scrollTop = dScroller.scrollHeight;
+  }
+  updateScrollToBottomVisibility();
+}
+
+function renderMessages() {
+  const msgs = state.messagesBySession[state.currentSessionId] || [];
+  const starterView = document.getElementById("starterView");
+  const banner = document.getElementById("historyTopBanner");
+  const list = document.getElementById("messagesList");
+  const dStarter = document.getElementById("desktopStarterView");
+  const dBanner = document.getElementById("desktopHistoryTopBanner");
+  const dList = document.getElementById("desktopMessagesList");
+  const isAr = state.lang === "ar";
+  const bannerLabel = isAr
+    ? `محادثة مستأنفة من السجل (${msgs.length}) • عرض الأرشيف`
+    : `Resumed from local history (${msgs.length}) • Open Archive`;
+
+  if (starterView) starterView.classList.toggle("hidden", msgs.length > 0);
+  if (banner) banner.classList.toggle("hidden", msgs.length === 0);
+  if (dStarter) dStarter.classList.toggle("hidden", msgs.length > 0);
+  if (dBanner) dBanner.classList.toggle("hidden", msgs.length === 0);
+  document.getElementById("desktopWorkspace")?.classList.toggle("mobile-has-messages", msgs.length > 0);
+  if (msgs.length > 0) {
+    const hb = document.getElementById("historyBannerText");
+    const dhb = document.getElementById("desktopHistoryBannerText");
+    if (hb) hb.textContent = bannerLabel;
+    if (dhb) dhb.textContent = bannerLabel;
+  }
+
+  if (list) {
+    list.innerHTML = "";
+    const frag = typeof document.createDocumentFragment === "function" ? document.createDocumentFragment() : null;
+    for (const m of msgs) {
+      const row = buildMessageRowElement(m);
+      if (frag) frag.appendChild(row);
+      else list.appendChild(row);
+    }
+    if (frag) list.appendChild(frag);
+  }
+
+  if (dList) {
+    dList.innerHTML = "";
+    const dFrag = typeof document.createDocumentFragment === "function" ? document.createDocumentFragment() : null;
+    for (const m of msgs) {
+      const row = buildMessageRowElement(m);
+      if (dFrag) dFrag.appendChild(row);
+      else dList.appendChild(row);
+    }
+    if (dFrag) dList.appendChild(dFrag);
+  }
+
+  const scroller = document.getElementById("chatScrollArea");
+  if (autoFollowWebScroll && scroller) {
+    scroller.scrollTop = scroller.scrollHeight;
+  }
+  const dScroller = document.getElementById("desktopChatScroll");
+  if (autoFollowWebScroll && dScroller) {
+    dScroller.scrollTop = dScroller.scrollHeight;
+  }
+  updateScrollToBottomVisibility();
+}
+
+let autoFollowWebScroll = true;
+
+function updateScrollToBottomVisibility() {
+  const msgs = state.messagesBySession[state.currentSessionId] || [];
+  const scroller = document.getElementById("chatScrollArea");
+  const btn = document.getElementById("scrollToBottomBtn");
+  if (scroller && btn) {
+    const distFromBottom = (scroller.scrollHeight || 0) - (scroller.scrollTop || 0) - (scroller.clientHeight || 0);
+    btn.classList.toggle("hidden", !(msgs.length > 0 && distFromBottom > 56));
+  }
+  const dScroller = document.getElementById("desktopChatScroll");
+  const dBtn = document.getElementById("desktopScrollToBottomBtn");
+  if (dScroller && dBtn) {
+    const distFromBottom = (dScroller.scrollHeight || 0) - (dScroller.scrollTop || 0) - (dScroller.clientHeight || 0);
+    dBtn.classList.toggle("hidden", !(msgs.length > 0 && distFromBottom > 56));
+  }
+}
+
+function scrollChatToBottom(smooth = true) {
+  autoFollowWebScroll = true;
+  const scroller = document.getElementById("chatScrollArea");
+  if (scroller) {
+    if (typeof scroller.scrollTo === "function") {
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    } else {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+  }
+  const dScroller = document.getElementById("desktopChatScroll");
+  if (dScroller) {
+    if (typeof dScroller.scrollTo === "function") {
+      dScroller.scrollTo({ top: dScroller.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    } else {
+      dScroller.scrollTop = dScroller.scrollHeight;
+    }
+  }
+  document.getElementById("scrollToBottomBtn")?.classList.add("hidden");
+  document.getElementById("desktopScrollToBottomBtn")?.classList.add("hidden");
+}
+
+function renderRecentList() {
+  const wrap = document.getElementById("drawerRecentList");
+  if (wrap) {
+    const sorted = [...state.sessions]
+      .sort((a, b) => (Boolean(b.isPinned) - Boolean(a.isPinned)) || (b.updatedAt - a.updatedAt))
+      .slice(0, 4);
+
+    wrap.innerHTML = "";
+    if (sorted.length === 0) {
+      wrap.innerHTML = `<div class="helper-note">${state.lang === "ar" ? "لا توجد محادثات بعد" : "No chats yet"}</div>`;
+    } else {
+      for (const s of sorted) {
+        const item = document.createElement("div");
+        item.className = `recent-item ${s.id === state.currentSessionId ? "active" : ""}`;
+        item.innerHTML = `<span class="recent-title">${s.isPinned ? "📌 " : ""}${escapeHtml(s.title)}</span>`;
+        item.addEventListener("click", () => selectSession(s.id));
+        wrap.appendChild(item);
+      }
+    }
+  }
+  if (typeof window.__refreshDesktopDrawer === "function") {
+    window.__refreshDesktopDrawer();
+  }
+}
+
+function renderComposerPills() {
+  document.getElementById("deepResearchPill")?.classList.toggle("hidden", !state.deepResearchMode);
+  const deskResearchBtn = document.getElementById("desktopDeepResearchBtn");
+  if (deskResearchBtn) {
+    deskResearchBtn.classList.toggle("active-mode", Boolean(state.deepResearchMode));
+    deskResearchBtn.setAttribute("aria-pressed", String(Boolean(state.deepResearchMode)));
+  }
+
+  const imgPill = document.getElementById("attachedImagePill");
+  imgPill?.classList.toggle("hidden", !state.attachedImageDataUrl);
+  const deskImgBadge = document.getElementById("desktopAttachedBadge");
+  deskImgBadge?.classList.toggle("hidden", !state.attachedImageDataUrl);
+
+  if (state.attachedImageDataUrl) {
+    const mobThumb = document.getElementById("attachedImageThumb");
+    if (mobThumb) mobThumb.src = state.attachedImageDataUrl;
+    const deskThumb = document.getElementById("desktopAttachedThumb");
+    if (deskThumb) deskThumb.src = state.attachedImageDataUrl;
+  }
+}
+
+function renderAuthStatus() {
+  const isAr = state.lang === "ar";
+  const box = document.getElementById("webAuthStatusText");
+  const signInBtn = document.getElementById("googleSignInWebBtn");
+  const signOutBtn = document.getElementById("googleSignOutWebBtn");
+  const badge = document.getElementById("profileBtnBadge");
+  const deskBadge = document.getElementById("desktopProfileBadge");
+  const keyInput = document.getElementById("apiKeyInput");
+  const clearKeyBtn = document.getElementById("clearApiKeyBtn");
+
+  const activeUser = state.firebaseUser;
+  const hasKey = hasValidPersonalApiKey();
+
+  if (keyInput && document.activeElement !== keyInput) {
+    keyInput.value = hasKey ? state.geminiApiKey : "";
+  }
+  if (clearKeyBtn) {
+    clearKeyBtn.classList.toggle("hidden", !hasKey);
+  }
+
+  if (activeUser) {
+    if (box) box.textContent = `${activeUser.displayName || "Google User"} (${activeUser.email || "Firestore Sync Active"})`;
+    signInBtn?.classList.add("hidden");
+    signOutBtn?.classList.remove("hidden");
+    const bTxt = hasKey ? "🔑" : (activeUser.displayName || "G")[0].toUpperCase();
+    if (badge) badge.textContent = bTxt;
+    if (deskBadge) deskBadge.textContent = bTxt;
+  } else {
+    if (box) box.textContent = I18N[state.lang].guestStatus;
+    signInBtn?.classList.remove("hidden");
+    signOutBtn?.classList.add("hidden");
+    const bTxt = hasKey ? "🔑" : "👤";
+    if (badge) badge.textContent = bTxt;
+    if (deskBadge) deskBadge.textContent = bTxt;
+  }
+
+  const autoTitle = document.getElementById("autoAiTitle");
+  if (autoTitle) {
+    autoTitle.textContent = hasKey
+      ? (isAr ? "✅ مفتاحك الشخصي نشط — 1.5M توكن يومياً على حسابك" : "✅ Personal AI Studio Key Active (1.5M/day)")
+      : I18N[state.lang].autoAiActiveTitle;
+  }
+}
+
+// =========================================================================
+// Modals & Feature Dialogs
+// =========================================================================
+function openModal(modalId) {
+  document.getElementById("modalOverlay").classList.remove("hidden");
+  document.querySelectorAll(".frosted-modal").forEach((m) => m.classList.add("hidden"));
+  const targetModal = document.getElementById(modalId);
+  targetModal.classList.remove("hidden");
+  const mainMv = document.getElementById("ramsesModelViewer");
+  if (mainMv) {
+    mainMv.classList.toggle("live-suspended", modalId === "geminiLiveModal");
+  }
+  if (typeof history?.pushState === "function" && (!history.state || !history.state.ramsesModal)) {
+    try { history.pushState({ ramsesModal: modalId }, ""); } catch {}
+  }
+}
+
+function closeAllModals(fromPopState = false) {
+  const overlay = document.getElementById("modalOverlay");
+  const wasOpen = overlay && !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll(".frosted-modal").forEach((m) => m.classList.add("hidden"));
+  const mainMv = document.getElementById("ramsesModelViewer");
+  if (mainMv && mainMv.classList.contains("live-suspended")) {
+    mainMv.classList.remove("live-suspended");
+    enforceLockedNoZoomNoAutoRotate(mainMv, false);
+    ensureModelViewerShadowAlignment(mainMv);
+    if (state.gem === "RAMSES" && mainMv.loaded) {
+      requestAnimationFrame(() => {
+        if (typeof mainMv.updateFraming === "function") mainMv.updateFraming();
+        playRamsesAnimation(
+          [mainMv.getAttribute("animation-name") || "Idle_Normal", "Idle"],
+          { loop: true, targetIds: ["ramsesModelViewer"] }
+        );
+      });
+    }
+  }
+  if (!fromPopState && wasOpen && history?.state?.ramsesModal && typeof history.back === "function") {
+    try { history.back(); } catch {}
+  }
+}
+
+function openHistoryArchiveModal() {
+  openModal("historyModal");
+  renderHistoryArchive("");
+}
+
+function renderHistoryArchive(query) {
+  const isAr = state.lang === "ar";
+  const q = query.trim().toLowerCase();
+  const list = document.getElementById("historyArchiveList");
+  list.innerHTML = "";
+
+  const sorted = [...state.sessions].sort((a, b) => (Boolean(b.isPinned) - Boolean(a.isPinned)) || (b.updatedAt - a.updatedAt));
+  for (const s of sorted) {
+    const msgs = state.messagesBySession[s.id] || [];
+    const hit = msgs.find((m) => (m.text || "").toLowerCase().includes(q));
+    if (q && !s.title.toLowerCase().includes(q) && !hit) continue;
+
+    const card = document.createElement("div");
+    card.className = "archive-card";
+    card.innerHTML = `
+      <div class="archive-card-top">
+        <strong>${s.isPinned ? "📌 " : ""}${escapeHtml(s.title)} (${msgs.length})</strong>
+        <div class="archive-actions">
+          <button class="icon-mini-btn pin-btn" type="button" title="Pin">📌</button>
+          <button class="icon-mini-btn del-btn" type="button" title="Delete">🗑️</button>
+        </div>
+      </div>
+      <div class="helper-note">${escapeHtml((hit?.text || msgs[msgs.length - 1]?.text || "").slice(0, 120))}</div>
+      <button class="glass-action-btn gold-tint open-btn" type="button">${isAr ? "استئناف المحادثة" : "Resume Conversation"}</button>
+    `;
+    card.querySelector(".pin-btn").addEventListener("click", () => {
+      s.isPinned = !s.isPinned;
+      saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+      renderHistoryArchive(query);
+      renderRecentList();
+    });
+    card.querySelector(".del-btn").addEventListener("click", () => {
+      state.sessions = state.sessions.filter((x) => x.id !== s.id);
+      delete state.messagesBySession[s.id];
+      saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+      saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+      if (state.currentSessionId === s.id) createNewSession(true);
+      renderHistoryArchive(query);
+      renderRecentList();
+    });
+    card.querySelector(".open-btn").addEventListener("click", () => selectSession(s.id));
+    list.appendChild(card);
+  }
+}
+
+function openKnowledgeHub() {
+  openModal("knowledgeModal");
+  const list = document.getElementById("ragBooksList");
+  const all = [...state.customBooks, ...state.bundledBooks];
+  list.innerHTML = "";
+  for (const b of all) {
+    const meta = b.book || {};
+    const div = document.createElement("div");
+    div.className = "book-card";
+    div.innerHTML = `<strong>📖 ${escapeHtml(meta.title || "Book")}</strong><small class="helper-note">${escapeHtml(meta.author || "")} • ${(b.chunks || []).length} مقاطع مفهرسة</small>`;
+    list.appendChild(div);
+  }
+}
+
+function openQuizModal() {
+  openModal("quizModal");
+  state.quizState = { idx: 0, score: 0, answered: false };
+  renderQuizStep();
+}
+
+function renderQuizStep() {
+  const isAr = state.lang === "ar";
+  const body = document.getElementById("quizBody");
+  const qs = QUIZ_BANK;
+  const st = state.quizState;
+
+  if (st.idx >= qs.length) {
+    body.innerHTML = `
+      <div class="status-box" style="text-align:center">
+        <h3>🏆 ${isAr ? "نتيجتك الملكية:" : "Your Royal Score:"} ${st.score} / ${qs.length}</h3>
+        <button id="restartQuizBtn" class="glass-action-btn gold-tint" type="button">${isAr ? "إعادة المسابقة" : "Play Again"}</button>
+      </div>`;
+    body.querySelector("#restartQuizBtn").addEventListener("click", openQuizModal);
+    return;
+  }
+
+  const q = qs[st.idx];
+  const opts = isAr ? q.optsAr : q.optsEn;
+  body.innerHTML = `
+    <div class="helper-note">${isAr ? q.catAr : q.catEn} • ${st.idx + 1}/${qs.length}</div>
+    <h4 style="margin:4px 0">${escapeHtml(isAr ? q.qAr : q.qEn)}</h4>
+    <div class="modal-options-list" style="padding:0">${opts.map((o, i) =>
+      `<button class="dense-option-card quiz-opt" data-idx="${i}" type="button">${escapeHtml(o)}</button>`
+    ).join("")}</div>
+    <div id="quizFeedback" class="helper-note"></div>`;
+
+  body.querySelectorAll(".quiz-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (st.answered) return;
+      st.answered = true;
+      const chosen = Number(btn.getAttribute("data-idx"));
+      if (chosen === q.correct) st.score++;
+      btn.classList.add("selected");
+      const fb = body.querySelector("#quizFeedback");
+      fb.innerHTML = `<div>${chosen === q.correct ? "✅" : "❌"} ${escapeHtml(isAr ? q.expAr : q.expEn)}</div>
+        <button id="nextQuizBtn" class="glass-action-btn gold-tint" style="margin-top:8px" type="button">${isAr ? "التالي" : "Next"}</button>`;
+      fb.querySelector("#nextQuizBtn").addEventListener("click", () => {
+        st.idx++;
+        st.answered = false;
+        renderQuizStep();
+      });
+    });
+  });
+}
+
+function openBookmarksModal() {
+  openModal("bookmarksModal");
+  const wrap = document.getElementById("bookmarksList");
+  const isAr = state.lang === "ar";
+  wrap.innerHTML = "";
+  if (state.bookmarks.length === 0) {
+    wrap.innerHTML = `<div class="helper-note">${isAr ? "لا توجد محفوظات بعد." : "No saved bookmarks yet."}</div>`;
+    return;
+  }
+  for (const bm of state.bookmarks) {
+    const card = document.createElement("div");
+    card.className = "archive-card";
+    card.innerHTML = `<div>${escapeHtml(bm.text)}</div>
+      <div class="archive-actions">
+        <button class="glass-action-btn subtle del-bm" type="button">🗑️ ${isAr ? "حذف" : "Delete"}</button>
+      </div>`;
+    card.querySelector(".del-bm").addEventListener("click", () => {
+      state.bookmarks = state.bookmarks.filter((x) => x.id !== bm.id);
+      saveJson(STORAGE_KEYS.BOOKMARKS, state.bookmarks);
+      openBookmarksModal();
+      renderAll();
+    });
+    wrap.appendChild(card);
+  }
+}
+
+function openDevStudioModal() {
+  openModal("devStudioModal");
+  const cfg = state.devConfig;
+  document.getElementById("devBookWeightRange").value = cfg.deepResearchBookWeightPercent;
+  document.getElementById("devBookWeightVal").textContent = `${cfg.deepResearchBookWeightPercent}%`;
+  document.getElementById("devMaxChunksRange").value = cfg.deepResearchMaxChunks;
+  document.getElementById("devMaxChunksVal").textContent = `${cfg.deepResearchMaxChunks}`;
+  document.getElementById("devBlueIntensityRange").value = cfg.blueIntensity;
+  document.getElementById("devBlueIntensityVal").textContent = `${cfg.blueIntensity}%`;
+  document.getElementById("devCustomPromptInput").value = cfg.customDirective || "";
+}
+
+// =========================================================================
+// 6-Card Interactive Web Widgets Hub (Synchronized Live State)
+// =========================================================================
+function formatWidgetClock(secs) {
+  const m = String(Math.floor(secs / 60)).padStart(2, "0");
+  const s = String(secs % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function openWidgetsHubModal() {
+  openModal("widgetsModal");
+  renderWebWidgetsHub();
+}
+
+function renderWebWidgetsHub() {
+  const modal = document.getElementById("widgetsModal");
+  if (!modal) return;
+  const isAr = state.lang === "ar";
+  const ws = state.widgetState;
+  const hasKey = hasValidPersonalApiKey();
+
+  // Widget 1: Personal Google AI Studio Key Quota (1.5M/day)
+  const oauthBadge = document.getElementById("wOauthBadge");
+  const oauthDesc = document.getElementById("wOauthDesc");
+  const oauthBtn = document.getElementById("wOauthConnectBtn");
+  if (oauthBadge) {
+    oauthBadge.textContent = hasKey ? (isAr ? "1.5M نشط" : "1.5M Active") : (isAr ? "مطلوب مفتاح" : "Key Needed");
+    oauthBadge.className = `perm-badge ${hasKey ? "granted" : ""}`;
+  }
+  if (oauthDesc) {
+    oauthDesc.textContent = hasKey
+      ? (isAr
+          ? "✅ مفتاح Google AI Studio الشخصي مفعّل — 1.5 مليون توكن يومياً على حسابك فقط."
+          : "✅ Personal Google AI Studio key active — 1.5M daily free tokens on your account.")
+      : (isAr
+          ? "🔑 أنشئ مفتاحك المجاني من Google AI Studio والصقه بنقرة واحدة لتحصل على 1.5M توكن يومياً على حسابك فقط."
+          : "🔑 Create a free Google AI Studio key & paste in 1 tap for 1.5M daily tokens on your own account.");
+  }
+  if (oauthBtn) {
+    oauthBtn.textContent = hasKey
+      ? (isAr ? "✅ إدارة المفتاح" : "✅ Manage Key")
+      : (isAr ? "🔑 إضافة / لصق المفتاح" : "🔑 Add / Paste Key");
+  }
+
+  // Widget 2: Live Pharaonic Quiz
+  const q = QUIZ_BANK[ws.quizIdx % QUIZ_BANK.length];
+  const opts = isAr ? q.optsAr : q.optsEn;
+  const scoreEl = document.getElementById("wQuizScore");
+  const qEl = document.getElementById("wQuizQuestion");
+  const optsWrap = document.getElementById("wQuizOptions");
+  const fbEl = document.getElementById("wQuizFeedback");
+  if (scoreEl) scoreEl.textContent = `🏆 ${ws.quizScore}`;
+  if (qEl) qEl.textContent = isAr ? q.qAr : q.qEn;
+  if (fbEl) {
+    fbEl.textContent = ws.quizAnswered
+      ? (ws.quizSelected === q.correct ? `✅ ${isAr ? "صحيح!" : "Correct!"} ` : "❌ ") + (isAr ? q.expAr : q.expEn)
+      : (isAr ? "اختر الإجابة الصحيحة" : "Pick an answer");
+  }
+  if (optsWrap) {
+    optsWrap.innerHTML = "";
+    opts.forEach((optText, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "widget-quiz-opt";
+      if (ws.quizAnswered) {
+        if (i === q.correct) b.classList.add("correct");
+        else if (i === ws.quizSelected) b.classList.add("wrong");
+      }
+      b.textContent = optText;
+      b.addEventListener("click", () => {
+        if (ws.quizAnswered) return;
+        ws.quizAnswered = true;
+        ws.quizSelected = i;
+        if (i === q.correct) ws.quizScore += 10;
+        renderWebWidgetsHub();
+      });
+      optsWrap.appendChild(b);
+    });
+  }
+
+  // Widget 3: Quick-Ask & Voice Carousel
+  const prompts = STARTERS[state.lang] || STARTERS.en;
+  const pEl = document.getElementById("wPromptText");
+  if (pEl) pEl.textContent = prompts[((ws.promptIdx % prompts.length) + prompts.length) % prompts.length];
+
+  // Widget 4: Royal Wisdom + TTS
+  const wisdomPool = isAr ? WISDOMS_AR : WISDOMS_EN;
+  const wEl = document.getElementById("wWisdomText");
+  if (wEl) wEl.textContent = wisdomPool[((ws.wisdomIdx % wisdomPool.length) + wisdomPool.length) % wisdomPool.length];
+
+  // Widget 5: Smart AI Control Deck
+  const modelTag = document.getElementById("wDeckModelTag");
+  const personaBtn = document.getElementById("wPersonaToggleBtn");
+  const modelBtn = document.getElementById("wModelCycleBtn");
+  const searchBtn = document.getElementById("wSearchToggleBtn");
+  if (modelTag) modelTag.textContent = state.model;
+  if (personaBtn) {
+    personaBtn.textContent = state.gem === "RAMSES"
+      ? (isAr ? "👑 الشخصية: اسأل رمسيس (اضغط للتبديل)" : "👑 Persona: Ask Ramses (Tap to switch)")
+      : (isAr ? "✦ الشخصية: Gemini Blue (اضغط للتبديل)" : "✦ Persona: Gemini Blue (Tap to switch)");
+  }
+  if (modelBtn) {
+    modelBtn.textContent = isAr ? `🧠 المحرك: ${state.model} (تبديل)` : `🧠 Model: ${state.model} (Cycle)`;
+  }
+  if (searchBtn) {
+    searchBtn.textContent = state.webSearch
+      ? (isAr ? "📚 دمج معرفة الكتب: مفعّل" : "📚 Book RAG Grounding: ON")
+      : (isAr ? "📚 دمج معرفة الكتب: متوقف" : "📚 Book RAG Grounding: OFF");
+  }
+
+  // Widget 6: Focus Timer
+  const timerEl = document.getElementById("wTimerDisplay");
+  const startBtn = document.getElementById("wTimerStartBtn");
+  const modeBtn = document.getElementById("wTimerModeBtn");
+  if (timerEl) timerEl.textContent = formatWidgetClock(ws.timerSecs);
+  if (startBtn) startBtn.textContent = ws.timerRunning ? "⏸" : "▶";
+  if (modeBtn) modeBtn.textContent = ws.timerIsFocus ? (isAr ? "تركيز 25د" : "Focus 25m") : (isAr ? "راحة 5د" : "Break 5m");
+}
+
+// =========================================================================
+// Event Binding & Split-Sheet Dragging & Service Worker
+// =========================================================================
+function syncRailUIState(expanded) {
+  const rail = document.getElementById("controlRail");
+  const icon = document.getElementById("railExpandIcon");
+  const expandBtn = document.getElementById("railExpandBtn");
+  const mobileBtn = document.getElementById("openDrawerBtn");
+  const backdrop = document.getElementById("drawerBackdrop");
+  if (!rail) return;
+  rail.classList.toggle("expanded", expanded);
+  if (icon) icon.textContent = expanded ? "›" : "‹";
+  if (expandBtn) expandBtn.setAttribute("aria-expanded", String(Boolean(expanded)));
+  if (mobileBtn) mobileBtn.setAttribute("aria-expanded", String(Boolean(expanded)));
+  if (backdrop) {
+    const showBackdrop = expanded && window.innerWidth <= 1023;
+    backdrop.classList.toggle("hidden", !showBackdrop);
+  }
+}
+
+function toggleDrawerOrSidebar() {
+  const rail = document.getElementById("controlRail");
+  if (!rail) return;
+  syncRailUIState(!rail.classList.contains("expanded"));
+}
+
+function openDrawer() {
+  syncRailUIState(true);
+}
+
+function closeDrawer() {
+  syncRailUIState(false);
+}
+
+function handleRailQuickAction(action) {
+  const isAr = state.lang === "ar";
+  switch (action) {
+    case "newChat":
+      createNewSession(true);
+      break;
+    case "history":
+      openHistoryArchiveModal();
+      break;
+    case "persona":
+      state.gem = state.gem === "RAMSES" ? "GEMINI_DEFAULT" : "RAMSES";
+      safeSetStorage(STORAGE_KEYS.GEM, state.gem);
+      applyThemeAndLanguage();
+      showDynamicIsland(state.gem === "RAMSES" ? "👑" : "✦", state.gem === "RAMSES" ? (isAr ? "تم التحويل إلى اسأل رمسيس" : "Switched to Ask Ramses") : "Gemini Blue");
+      break;
+    case "knowledge":
+      openKnowledgeHub();
+      break;
+    case "widgets":
+      openWidgetsHubModal();
+      break;
+    case "quiz":
+      openQuizModal();
+      break;
+    case "bookmarks":
+      openBookmarksModal();
+      break;
+    case "devStudio":
+      openDevStudioModal();
+      break;
+    case "theme":
+      state.theme = state.theme === "light" ? "dark" : "light";
+      safeSetStorage(STORAGE_KEYS.THEME, state.theme);
+      applyThemeAndLanguage();
+      break;
+    case "language":
+      state.lang = state.lang === "ar" ? "en" : "ar";
+      safeSetStorage(STORAGE_KEYS.LANG, state.lang);
+      applyThemeAndLanguage();
+      renderAll();
+      checkPermissionsStatus();
+      break;
+    case "toggle3d": {
+      const collapsed = document.body.classList.toggle("hero-collapsed");
+      const chk = document.getElementById("stage3DToggleInput");
+      if (chk) chk.checked = !collapsed;
+      break;
+    }
+    case "notifications":
+      openDrawer();
+      break;
+    case "expand":
+    default:
+      toggleDrawerOrSidebar();
+      break;
+  }
+}
+
+function bindUI() {
+  document.getElementById("openDrawerBtn")?.addEventListener("click", toggleDrawerOrSidebar);
+  document.getElementById("railExpandBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleDrawerOrSidebar();
+  });
+  document.getElementById("controlRail")?.addEventListener("click", (e) => {
+    const rail = document.getElementById("controlRail");
+    if (!rail.classList.contains("expanded") && !e.target.closest("[data-rail-action]")) {
+      openDrawer();
+    }
+  });
+  document.querySelectorAll("[data-rail-action]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleRailQuickAction(btn.getAttribute("data-rail-action"));
+    });
+  });
+
+  document.getElementById("scrollToBottomBtn")?.addEventListener("click", () => scrollChatToBottom(true));
+  document.getElementById("chatScrollArea")?.addEventListener("scroll", () => {
+    const scroller = document.getElementById("chatScrollArea");
+    if (!scroller) return;
+    const distFromBottom = (scroller.scrollHeight || 0) - (scroller.scrollTop || 0) - (scroller.clientHeight || 0);
+    autoFollowWebScroll = distFromBottom <= 56;
+    updateScrollToBottomVisibility();
+  });
+
+  document.getElementById("closeDrawerBtn")?.addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
+  document.getElementById("inAppBannerClose")?.addEventListener("click", () => document.getElementById("inAppBanner")?.classList.add("hidden"));
+
+  document.getElementById("stageResetCamBtn")?.addEventListener("click", () => {
+    const mv = document.getElementById("ramsesModelViewer");
+    if (!mv) return;
+    enforceLockedNoZoomNoAutoRotate(mv, false);
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-target", "0m 0.925m 0m");
+    mv.setAttribute("field-of-view", "24deg");
+    if (typeof mv.resetTurntableRotation === "function") {
+      mv.resetTurntableRotation();
+    }
+    if (typeof mv.jumpCameraToGoal === "function") {
+      mv.jumpCameraToGoal();
+    }
+  });
+
+  document.getElementById("drawerNewChatBtn")?.addEventListener("click", () => { createNewSession(true); closeDrawer(); });
+  document.getElementById("drawerHistoryBtn")?.addEventListener("click", () => { closeDrawer(); openHistoryArchiveModal(); });
+  document.getElementById("historyBannerBtn")?.addEventListener("click", openHistoryArchiveModal);
+  document.getElementById("historySearchInput")?.addEventListener("input", (e) => renderHistoryArchive(e.target.value));
+
+  document.getElementById("gemRamsesBtn")?.addEventListener("click", () => {
+    state.gem = "RAMSES";
+    safeSetStorage(STORAGE_KEYS.GEM, "RAMSES");
+    applyThemeAndLanguage();
+    closeDrawer();
+  });
+  document.getElementById("gemGeminiBtn")?.addEventListener("click", () => {
+    state.gem = "GEMINI_DEFAULT";
+    safeSetStorage(STORAGE_KEYS.GEM, "GEMINI_DEFAULT");
+    applyThemeAndLanguage();
+    closeDrawer();
+  });
+
+  document.getElementById("openKnowledgeBtn")?.addEventListener("click", () => { closeDrawer(); openKnowledgeHub(); });
+  document.getElementById("openWidgetsBtn")?.addEventListener("click", () => { closeDrawer(); openWidgetsHubModal(); });
+  document.getElementById("starterWidgetsBtn")?.addEventListener("click", openWidgetsHubModal);
+  document.getElementById("starterGuestOauthBtn")?.addEventListener("click", () => openModal("accountApiModal"));
+  document.getElementById("openQuizBtn")?.addEventListener("click", () => { closeDrawer(); openQuizModal(); });
+  document.getElementById("openBookmarksBtn")?.addEventListener("click", () => { closeDrawer(); openBookmarksModal(); });
+  document.getElementById("exportPdfBtn")?.addEventListener("click", () => { closeDrawer(); window.print(); });
+  document.getElementById("openDevStudioBtn")?.addEventListener("click", () => { closeDrawer(); openDevStudioModal(); });
+
+  // Interactive Widgets Hub Controls
+  document.getElementById("wOauthConnectBtn")?.addEventListener("click", () => {
+    openModal("accountApiModal");
+  });
+  document.getElementById("wOauthDeepBtn")?.addEventListener("click", () => {
+    state.deepResearchMode = true;
+    renderComposerPills();
+    closeAllModals();
+    document.getElementById("chatInput")?.focus();
+  });
+  document.getElementById("wQuizNextBtn")?.addEventListener("click", () => {
+    const ws = state.widgetState;
+    ws.quizIdx = (ws.quizIdx + 1) % QUIZ_BANK.length;
+    ws.quizAnswered = false;
+    ws.quizSelected = -1;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wPromptPrevBtn")?.addEventListener("click", () => {
+    const len = (STARTERS[state.lang] || STARTERS.en).length;
+    state.widgetState.promptIdx = (state.widgetState.promptIdx - 1 + len) % len;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wPromptNextBtn")?.addEventListener("click", () => {
+    const len = (STARTERS[state.lang] || STARTERS.en).length;
+    state.widgetState.promptIdx = (state.widgetState.promptIdx + 1) % len;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wPromptSendBtn")?.addEventListener("click", () => {
+    const prompts = STARTERS[state.lang] || STARTERS.en;
+    const text = prompts[state.widgetState.promptIdx % prompts.length];
+    closeAllModals();
+    sendMessage(text);
+  });
+  document.getElementById("wPromptMicBtn")?.addEventListener("click", () => {
+    closeAllModals();
+    toggleVoiceInput();
+  });
+  document.getElementById("wPromptLiveBtn")?.addEventListener("click", () => {
+    openGeminiLiveFullscreen(true);
+  });
+  document.getElementById("wWisdomNextBtn")?.addEventListener("click", () => {
+    const pool = state.lang === "ar" ? WISDOMS_AR : WISDOMS_EN;
+    state.widgetState.wisdomIdx = (state.widgetState.wisdomIdx + 1) % pool.length;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wWisdomSpeakBtn")?.addEventListener("click", () => {
+    const pool = state.lang === "ar" ? WISDOMS_AR : WISDOMS_EN;
+    speakText(pool[state.widgetState.wisdomIdx % pool.length]);
+  });
+  document.getElementById("wWisdomAskBtn")?.addEventListener("click", () => {
+    const pool = state.lang === "ar" ? WISDOMS_AR : WISDOMS_EN;
+    const wisdom = pool[state.widgetState.wisdomIdx % pool.length];
+    const prompt = state.lang === "ar" ? `اشرح لي معنى هذه الحكمة: ${wisdom}` : `Explain this royal wisdom: ${wisdom}`;
+    closeAllModals();
+    sendMessage(prompt);
+  });
+  document.getElementById("wPersonaToggleBtn")?.addEventListener("click", () => {
+    state.gem = state.gem === "RAMSES" ? "GEMINI_DEFAULT" : "RAMSES";
+    safeSetStorage(STORAGE_KEYS.GEM, state.gem);
+    applyThemeAndLanguage();
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wModelCycleBtn")?.addEventListener("click", () => {
+    const models = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+    const nextIdx = (models.indexOf(state.model) + 1) % models.length;
+    state.model = models[nextIdx];
+    safeSetStorage(STORAGE_KEYS.MODEL, state.model);
+    applyThemeAndLanguage();
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wSearchToggleBtn")?.addEventListener("click", () => {
+    state.webSearch = !state.webSearch;
+    safeSetStorage(STORAGE_KEYS.WEB_SEARCH, String(state.webSearch));
+    applyThemeAndLanguage();
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wTimerStartBtn")?.addEventListener("click", () => {
+    const ws = state.widgetState;
+    if (ws.timerRunning) {
+      ws.timerRunning = false;
+      clearInterval(ws.timerHandle);
+      ws.timerHandle = null;
+    } else {
+      ws.timerRunning = true;
+      ws.timerHandle = setInterval(() => {
+        if (ws.timerSecs > 0) {
+          ws.timerSecs--;
+          renderWebWidgetsHub();
+        } else {
+          ws.timerRunning = false;
+          clearInterval(ws.timerHandle);
+          ws.timerHandle = null;
+          renderWebWidgetsHub();
+          dispatchWebNotification(
+            state.lang === "ar" ? "⏱️ انتهى وقت المؤقت" : "⏱️ Focus Timer Complete",
+            state.lang === "ar" ? "أحسنت! انتهت الجلسة بنجاح." : "Session completed cleanly."
+          );
+        }
+      }, 1000);
+    }
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wTimerResetBtn")?.addEventListener("click", () => {
+    const ws = state.widgetState;
+    ws.timerRunning = false;
+    clearInterval(ws.timerHandle);
+    ws.timerHandle = null;
+    ws.timerSecs = ws.timerIsFocus ? 25 * 60 : 5 * 60;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wTimerModeBtn")?.addEventListener("click", () => {
+    const ws = state.widgetState;
+    ws.timerRunning = false;
+    clearInterval(ws.timerHandle);
+    ws.timerHandle = null;
+    ws.timerIsFocus = !ws.timerIsFocus;
+    ws.timerSecs = ws.timerIsFocus ? 25 * 60 : 5 * 60;
+    renderWebWidgetsHub();
+  });
+  document.getElementById("wOpenRagBtn")?.addEventListener("click", openKnowledgeHub);
+  document.getElementById("wOpenBookmarksBtn")?.addEventListener("click", openBookmarksModal);
+
+  document.getElementById("stage3DToggleInput")?.addEventListener("change", (e) => {
+    document.body.classList.toggle("hero-collapsed", !e.target.checked);
+  });
+  document.getElementById("themeToggleInput")?.addEventListener("change", (e) => {
+    state.theme = e.target.checked ? "light" : "dark";
+    safeSetStorage(STORAGE_KEYS.THEME, state.theme);
+    applyThemeAndLanguage();
+  });
+  document.getElementById("webSearchToggle")?.addEventListener("change", (e) => {
+    state.webSearch = e.target.checked;
+    safeSetStorage(STORAGE_KEYS.WEB_SEARCH, String(state.webSearch));
+  });
+  document.getElementById("autoSpeakToggle")?.addEventListener("change", (e) => {
+    state.autoSpeak = e.target.checked;
+    safeSetStorage(STORAGE_KEYS.AUTO_SPEAK, String(state.autoSpeak));
+  });
+  document.getElementById("voiceMaleBtn")?.addEventListener("click", () => {
+    state.voiceGender = "MALE";
+    safeSetStorage(STORAGE_KEYS.VOICE_GENDER, "MALE");
+    applyThemeAndLanguage();
+  });
+  document.getElementById("voiceFemaleBtn")?.addEventListener("click", () => {
+    state.voiceGender = "FEMALE";
+    safeSetStorage(STORAGE_KEYS.VOICE_GENDER, "FEMALE");
+    applyThemeAndLanguage();
+  });
+  document.getElementById("languageToggleBtn")?.addEventListener("click", () => {
+    state.lang = state.lang === "ar" ? "en" : "ar";
+    safeSetStorage(STORAGE_KEYS.LANG, state.lang);
+    applyThemeAndLanguage();
+    renderAll();
+    checkPermissionsStatus();
+  });
+
+  document.getElementById("notifToggleInput")?.addEventListener("change", async (e) => {
+    state.notifEnabled = e.target.checked;
+    safeSetStorage(STORAGE_KEYS.NOTIF_ENABLED, String(state.notifEnabled));
+    if (state.notifEnabled && "Notification" in window && Notification.permission !== "granted") {
+      await Notification.requestPermission();
+      checkPermissionsStatus();
+    }
+  });
+  document.getElementById("dailyWisdomToggleInput")?.addEventListener("change", async (e) => {
+    state.dailyWisdom = e.target.checked;
+    safeSetStorage(STORAGE_KEYS.DAILY_WISDOM, String(state.dailyWisdom));
+    if (state.dailyWisdom && "Notification" in window && Notification.permission !== "granted") {
+      await Notification.requestPermission();
+      checkPermissionsStatus();
+    }
+  });
+  document.getElementById("testNotifBtn")?.addEventListener("click", async () => {
+    if ("Notification" in window && Notification.permission !== "granted") {
+      await Notification.requestPermission();
+      checkPermissionsStatus();
+    }
+    const isAr = state.lang === "ar";
+    dispatchWebNotification(
+      isAr ? "🔔 إشعارات Ask Ramses مفعّلة" : "🔔 Ask Ramses Notifications Active",
+      isAr ? "تعمل تنبيهات المتصفح والتنبيه الفوري بنجاح." : "Web notifications and instant alerts are working cleanly."
+    );
+  });
+  document.getElementById("requestAllPermsBtn")?.addEventListener("click", requestAllWebPermissions);
+
+  document.getElementById("clearAllHistoryBtn")?.addEventListener("click", () => {
+    state.sessions = [];
+    state.messagesBySession = {};
+    createNewSession(true);
+    closeDrawer();
+  });
+
+  // Header & Composer
+  document.getElementById("modelSelectorBtn")?.addEventListener("click", () => {
+    openModal("modelSelectorModal");
+    document.querySelectorAll(".model-option").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-model") === state.model);
+    });
+  });
+  document.querySelectorAll(".model-option").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.model = el.getAttribute("data-model");
+      safeSetStorage(STORAGE_KEYS.MODEL, state.model);
+      applyThemeAndLanguage();
+      closeAllModals();
+    });
+  });
+
+  document.getElementById("profileAuthBtn")?.addEventListener("click", () => openModal("accountApiModal"));
+  document.getElementById("saveApiKeyBtn")?.addEventListener("click", () => {
+    savePersonalApiKey(document.getElementById("apiKeyInput")?.value || "");
+  });
+  document.getElementById("autoPasteApiKeyBtn")?.addEventListener("click", autoPastePersonalApiKeyFromClipboard);
+  document.getElementById("clearApiKeyBtn")?.addEventListener("click", clearPersonalApiKey);
+  document.getElementById("toggleApiKeyVisibilityBtn")?.addEventListener("click", () => {
+    const inp = document.getElementById("apiKeyInput");
+    if (inp) inp.type = inp.type === "password" ? "text" : "password";
+  });
+  document.getElementById("googleSignInWebBtn")?.addEventListener("click", signInWithGoogleWeb);
+  document.getElementById("googleSignOutWebBtn")?.addEventListener("click", signOutWeb);
+
+  document.getElementById("plusMenuBtn")?.addEventListener("click", () => openModal("plusMenuModal"));
+  document.getElementById("plusDeepResearchOption")?.addEventListener("click", () => {
+    state.deepResearchMode = true;
+    renderComposerPills();
+    closeAllModals();
+  });
+  document.getElementById("clearDeepResearchBtn")?.addEventListener("click", () => {
+    state.deepResearchMode = false;
+    renderComposerPills();
+  });
+  document.getElementById("plusAttachImageOption")?.addEventListener("click", () => {
+    closeAllModals();
+    document.getElementById("imageFileInput")?.click();
+  });
+  document.getElementById("plusUploadBookOption")?.addEventListener("click", () => {
+    closeAllModals();
+    document.getElementById("bookFileInput")?.click();
+  });
+  document.getElementById("uploadBookModalBtn")?.addEventListener("click", () => document.getElementById("bookFileInput")?.click());
+  document.getElementById("clearAttachedImageBtn")?.addEventListener("click", () => {
+    state.attachedImageDataUrl = null;
+    renderComposerPills();
+  });
+
+  document.getElementById("imageFileInput")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.attachedImageDataUrl = reader.result;
+      state.attachedImageMime = file.type || "image/jpeg";
+      renderComposerPills();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  });
+
+  document.getElementById("bookFileInput")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) {
+      const text = await f.text().catch(() => "");
+      const clean = text.replace(/[^\x20-\x7E\u0600-\u06FF\n\r\t]/g, " ").replace(/\s+/g, " ").trim();
+      const chunks = [];
+      for (let i = 0; i < clean.length; i += 900) {
+        chunks.push({
+          chunkId: uid("chunk"),
+          bookId: `usr_${f.name}`,
+          bookTitle: f.name,
+          pageRange: `ص ${Math.floor(i / 900) + 1}`,
+          title: f.name,
+          content: clean.slice(i, i + 900),
+          keywords: tokenizeQuery(f.name)
+        });
+      }
+      state.customBooks.unshift(prepareBundleIndexes({
+        isUserBook: true,
+        book: { bookId: `usr_${f.name}`, title: f.name, author: "User Upload" },
+        chunks
+      }));
+    }
+    saveJson(STORAGE_KEYS.CUSTOM_BOOKS, state.customBooks);
+    updateBooksCountLabel();
+    showDynamicIsland("📚", state.lang === "ar" ? "تم استيعاب الملف في مكتبة البحث" : "Book ingested into local RAG library");
+    e.target.value = "";
+  });
+
+  // Dev Studio
+  const bindRange = (id, labelId, suffix = "") => {
+    document.getElementById(id)?.addEventListener("input", (e) => {
+      const lbl = document.getElementById(labelId);
+      if (lbl) lbl.textContent = `${e.target.value}${suffix}`;
+    });
+  };
+  bindRange("devBookWeightRange", "devBookWeightVal", "%");
+  bindRange("devMaxChunksRange", "devMaxChunksVal", "");
+  bindRange("devBlueIntensityRange", "devBlueIntensityVal", "%");
+
+  document.getElementById("saveDevStudioBtn")?.addEventListener("click", () => {
+    state.devConfig = {
+      deepResearchBookWeightPercent: Number(document.getElementById("devBookWeightRange")?.value || 85),
+      deepResearchMaxChunks: Number(document.getElementById("devMaxChunksRange")?.value || 24),
+      blueIntensity: Number(document.getElementById("devBlueIntensityRange")?.value || 85),
+      customDirective: document.getElementById("devCustomPromptInput")?.value || ""
+    };
+    saveJson(STORAGE_KEYS.DEV_CONFIG, state.devConfig);
+    closeAllModals();
+    showDynamicIsland("🛠️", state.lang === "ar" ? "تم تطبيق إعدادات التطوير الفوري" : "Dev Studio tunables applied");
+  });
+  document.getElementById("resetDevStudioBtn")?.addEventListener("click", () => {
+    state.devConfig = { ...DEFAULT_DEV_CONFIG };
+    saveJson(STORAGE_KEYS.DEV_CONFIG, state.devConfig);
+    openDevStudioModal();
+  });
+
+  document.getElementById("micVoiceBtn")?.addEventListener("click", toggleVoiceInput);
+  document.getElementById("chatForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendMessage(document.getElementById("chatInput")?.value || "");
+  });
+  const chatInputEl = document.getElementById("chatInput");
+  if (chatInputEl) {
+    chatInputEl.addEventListener("input", autoResizeChatInput);
+    let enterHandledTs = 0;
+    chatInputEl.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey) {
+        e.preventDefault();
+        enterHandledTs = Date.now();
+        sendMessage(chatInputEl.value);
+      }
+    });
+    chatInputEl.addEventListener("beforeinput", (e) => {
+      if (e.inputType === "insertLineBreak" && Date.now() - enterHandledTs > 80) {
+        e.preventDefault();
+        sendMessage(chatInputEl.value);
+      }
+    });
+  }
+
+  document.querySelectorAll(".modal-close-btn").forEach((b) => b.addEventListener("click", closeAllModals));
+  document.getElementById("modalOverlay")?.addEventListener("click", (e) => {
+    if (e.target.id === "modalOverlay") closeAllModals();
+  });
+
+  // =========================================================================
+  // Fullscreen APK-Style Gemini Live Call (3D Ramses + In-Call Chat & Files)
+  // =========================================================================
+  let liveCallActive = false;
+  let liveRec = null;
+  let liveMediaRecorder = null;
+  let liveMediaStream = null;
+  let liveAudioChunks = [];
+  let liveUseAudioCaptureFallback = false;
+  let liveRecConsecutiveErrors = 0;
+  let liveCallSeconds = 0;
+  let liveTimerHandle = null;
+  let isLiveMicMuted = false;
+  let isLiveSpeakerMuted = false;
+  let isLiveSpeaking = false;
+  let isLiveSpeechPaused = false;
+  let isLiveTurnBusy = false;
+  let lastLiveSpokenReply = "";
+  let livePausedResumeText = "";
+  let liveSpokenFinishedChars = 0;
+  let liveRecRestartTimer = null;
+  let liveRequestAbort = null;
+  let liveAttachment = null; // { kind: "image"|"file", name, mime, dataUrl?, textContent? }
+
+  const formatCallTime = (secs) => {
+    const m = String(Math.floor(secs / 60)).padStart(2, "0");
+    const s = String(secs % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  };
+
+  const updateLiveBadgeLabel = (connMode = "idle") => {
+    const isAr = state.lang === "ar";
+    const pill = document.getElementById("liveTimerPill");
+    const badge = document.getElementById("liveModeBadge");
+    if (!badge || !pill) return;
+    pill.classList.toggle("connected", connMode === "connected");
+    pill.classList.toggle("connecting", connMode === "connecting");
+    const t = formatCallTime(liveCallSeconds);
+    if (connMode === "connecting") {
+      badge.textContent = isAr ? `جاري الاتصال... • ${t}` : `Connecting... • ${t}`;
+    } else if (connMode === "connected") {
+      badge.textContent = isAr ? `بث حي • ${t}` : `Live • ${t}`;
+    } else {
+      badge.textContent = `Live • ${t}`;
+    }
+  };
+
+  const syncLiveUiControls = () => {
+    const isAr = state.lang === "ar";
+    const isGemini = state.gem === "GEMINI_DEFAULT";
+
+    document.getElementById("liveRamsesStage")?.classList.toggle("hidden", isGemini);
+    document.getElementById("liveOrbVisual")?.classList.toggle("hidden", !isGemini);
+
+    const genderBtn = document.getElementById("liveGenderToggleBtn");
+    if (genderBtn) {
+      const isFemale = state.voiceGender === "FEMALE";
+      genderBtn.classList.toggle("female", isFemale);
+      genderBtn.textContent = isAr ? (isFemale ? "👩 امرأة" : "👨 رجل") : (isFemale ? "👩 Female" : "👨 Male");
+    }
+
+    const langBtn = document.getElementById("liveLangToggleBtn");
+    if (langBtn) {
+      langBtn.textContent = isAr ? "🇪🇬 عربي" : "🇬🇧 EN";
+    }
+
+    const spkBtn = document.getElementById("liveSpeakerToggleBtn");
+    if (spkBtn) {
+      spkBtn.classList.toggle("muted", isLiveSpeakerMuted);
+      spkBtn.textContent = isLiveSpeakerMuted ? "🔇" : "🔊";
+    }
+
+    const liveInputEl = document.getElementById("liveChatInput");
+    if (liveInputEl) {
+      liveInputEl.placeholder = isAr
+        ? (isGemini ? "اكتب لـ Gemini أو أرفق ملفاً أثناء المكالمة..." : "اكتب لرمسيس أو أرفق ملفاً أثناء المكالمة...")
+        : "Type or attach a file while talking...";
+    }
+
+    renderLiveQuickPrompts();
+  };
+
+  const renderLiveQuickPrompts = () => {
+    const row = document.getElementById("liveQuickPromptsRow");
+    if (!row) return;
+    const isAr = state.lang === "ar";
+    const isGemini = state.gem === "GEMINI_DEFAULT";
+    const prompts = isGemini
+      ? (isAr
+          ? ["✨ أهلاً Gemini، كيف حالك؟", "💻 اشرح لي فكرة برمجية بسرعة", "☀️ لخّص أهم نصائح اليوم", "📄 سأرفق ملفاً لتحليله"]
+          : ["✨ Hey Gemini, how are you?", "💻 Explain a coding concept", "☀️ Quick daily briefing", "📄 Analyze a file for me"])
+      : (isAr
+          ? ["👑 من أنت يا رمسيس؟", "🏛️ كيف بنيت معبد أبو سمبل؟", "⚔️ حدثني عن معركة قادش", "📜 احكِ لي عن الملكة نفرتاري"]
+          : ["👑 Who are you, Pharaoh?", "🏛️ Tell me about Abu Simbel", "⚔️ The Battle of Kadesh", "📜 Tell me about Nefertari"]);
+    row.innerHTML = "";
+    for (const prompt of prompts) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "live-quick-chip";
+      btn.textContent = prompt;
+      btn.addEventListener("click", () => {
+        unlockSpeechSynthesisSync(true);
+        submitLiveInCallPrompt(prompt);
+      });
+      row.appendChild(btn);
+    }
+  };
+
+  const renderLiveAttachmentPill = () => {
+    const pill = document.getElementById("liveAttachedPill");
+    const thumb = document.getElementById("liveAttachedThumb");
+    const label = document.getElementById("liveAttachedLabel");
+    if (!pill || !label || !thumb) return;
+    if (!liveAttachment) {
+      pill.classList.add("hidden");
+      thumb.classList.add("hidden");
+      thumb.src = "";
+      label.textContent = "";
+      return;
+    }
+    pill.classList.remove("hidden");
+    label.textContent = liveAttachment.name;
+    if (liveAttachment.kind === "image" && liveAttachment.dataUrl) {
+      thumb.src = liveAttachment.dataUrl;
+      thumb.classList.remove("hidden");
+    } else {
+      thumb.classList.add("hidden");
+      thumb.src = "";
+    }
+  };
+
+  const setLiveOrbState = (mode) => {
+    const orbRing = document.querySelector("#liveOrbVisual .gemini-orb-ring");
+    if (orbRing) {
+      orbRing.classList.toggle("listening", mode === "listening");
+      orbRing.classList.toggle("speaking", mode === "speaking");
+    }
+    const stage3d = document.getElementById("liveRamsesStage");
+    if (stage3d) {
+      stage3d.classList.toggle("listening", mode === "listening");
+      stage3d.classList.toggle("speaking", mode === "speaking");
+    }
+    const eq = document.getElementById("liveEqualizerBars");
+    if (eq) {
+      eq.classList.remove("idle", "listening", "speaking", "thinking");
+      eq.classList.add(mode || "idle");
+    }
+    const card = document.getElementById("liveTranscriptCard");
+    card?.classList.toggle("speaking", mode === "speaking");
+
+    const micBtn = document.getElementById("liveMicToggleBtn");
+    if (micBtn) {
+      micBtn.classList.toggle("listening", mode === "listening" && !isLiveMicMuted);
+      micBtn.classList.toggle("speaking", mode === "speaking");
+      micBtn.classList.toggle("muted", isLiveMicMuted);
+      micBtn.textContent = isLiveMicMuted ? "🔇" : "🎙️";
+    }
+
+    const speakBtn = document.getElementById("liveSpeakBtn");
+    if (speakBtn) {
+      speakBtn.classList.toggle("speaking", mode === "speaking" && !isLiveSpeechPaused);
+      speakBtn.textContent = "▶️";
+    }
+
+    const pauseBtn = document.getElementById("liveInterruptBtn");
+    if (pauseBtn) {
+      pauseBtn.classList.toggle("paused", isLiveSpeechPaused);
+      pauseBtn.textContent = "⏸️";
+    }
+
+    if (mode === "speaking") {
+      playRamsesAnimation(["Explain_Teacher", "Explain_OpenHands", "Explain_Storytelling"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
+    } else if (mode === "listening") {
+      playRamsesAnimation(["Listen_Attentive", "Listen_Nodding", "Listen_HeadTilt"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
+    } else if (mode === "thinking") {
+      playRamsesAnimation(["Think_HandOnChin", "Think", "Think_LookUp"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
+    } else {
+      playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
+    }
+  };
+
+  const stopLiveAudioRecorderOnly = () => {
+    if (liveMediaRecorder) {
+      const mr = liveMediaRecorder;
+      liveMediaRecorder = null;
+      try {
+        mr.onstop = null;
+        mr.ondataavailable = null;
+        if (mr.state !== "inactive") mr.stop();
+      } catch {}
+    }
+    if (liveMediaStream) {
+      try { liveMediaStream.getTracks().forEach((t) => t.stop()); } catch {}
+      liveMediaStream = null;
+    }
+    liveAudioChunks = [];
+  };
+
+  const stopLiveRecOnly = () => {
+    if (liveRecRestartTimer) {
+      clearTimeout(liveRecRestartTimer);
+      liveRecRestartTimer = null;
+    }
+    if (liveRec) {
+      const r = liveRec;
+      liveRec = null;
+      try {
+        r.onend = null;
+        r.onerror = null;
+        r.onresult = null;
+        r.stop();
+      } catch {}
+    }
+    stopLiveAudioRecorderOnly();
+  };
+
+  const scheduleLiveMicResume = (delayMs = 450) => {
+    if (liveRecRestartTimer) clearTimeout(liveRecRestartTimer);
+    if (!liveCallActive || isLiveMicMuted || isLiveTurnBusy || isLiveSpeaking || isLiveSpeechPaused) return;
+    if (liveUseAudioCaptureFallback) return;
+    liveRecRestartTimer = setTimeout(() => {
+      liveRecRestartTimer = null;
+      if (liveCallActive && !isLiveMicMuted && !isLiveTurnBusy && !isLiveSpeaking && !isLiveSpeechPaused) {
+        startLiveSpeechFallback();
+      }
+    }, delayMs);
+  };
+
+  const interruptLivePlayback = (resumeMic = false, markPaused = false) => {
+    if (markPaused) {
+      const remaining = cleanSpeechText(lastLiveSpokenReply).slice(liveSpokenFinishedChars).trim();
+      livePausedResumeText = remaining || cleanSpeechText(lastLiveSpokenReply);
+    } else {
+      livePausedResumeText = "";
+    }
+    isLiveSpeaking = false;
+    isLiveSpeechPaused = Boolean(markPaused);
+    stopAllSpeech();
+    setLiveOrbState(liveCallActive ? (isLiveMicMuted || markPaused ? "idle" : "listening") : "idle");
+    if (liveCallActive && !isLiveTurnBusy) {
+      const isAr = state.lang === "ar";
+      const statusEl = document.getElementById("liveStatusText");
+      if (statusEl) {
+        statusEl.textContent = markPaused
+          ? (isAr ? "⏸️ تم إيقاف الكلام — اضغط ▶️ ليتكلم أو 🎙️ للتحدث" : "⏸️ Paused — tap ▶️ to speak or 🎙️ to talk")
+          : (isLiveMicMuted
+              ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
+              : (isAr ? "🎙️ أستمع إليك الآن..." : "🎙️ Listening..."));
+      }
+      if (resumeMic && !markPaused && !isLiveMicMuted && !liveUseAudioCaptureFallback) {
+        scheduleLiveMicResume(240);
+      }
+    }
+  };
+
+  const stopLiveCallTimer = () => {
+    if (liveTimerHandle) {
+      clearInterval(liveTimerHandle);
+      liveTimerHandle = null;
+    }
+  };
+
+  const startLiveCallTimer = () => {
+    stopLiveCallTimer();
+    liveCallSeconds = 0;
+    updateLiveBadgeLabel(liveCallActive ? "connected" : "idle");
+    liveTimerHandle = setInterval(() => {
+      liveCallSeconds++;
+      updateLiveBadgeLabel(liveCallActive ? "connected" : "idle");
+    }, 1000);
+  };
+
+  const syncDesktopLiveHud = (active) => {
+    const waveBtn = document.getElementById("desktopVoiceWaveBtn");
+    const hud = document.getElementById("desktopVoiceCallHud");
+    const hudLabel = document.getElementById("desktopHudLabel");
+    if (waveBtn) {
+      waveBtn.classList.toggle("voice-active", active);
+      waveBtn.setAttribute("aria-pressed", String(active));
+    }
+    if (hud) {
+      hud.classList.toggle("active", active);
+    }
+    if (hudLabel) {
+      hudLabel.textContent = state.lang === "ar"
+        ? `مكالمة صوتية حية • ${state.gem === "RAMSES" ? "اسأل رمسيس" : "Gemini Blue"}`
+        : `Voice Call Active • ${state.gem === "RAMSES" ? "Ask Ramses" : "Gemini Blue"}`;
+    }
+  };
+
+  const stopGeminiLiveSession = () => {
+    liveCallActive = false;
+    isLiveMicMuted = false;
+    isLiveTurnBusy = false;
+    isLiveSpeaking = false;
+    if (liveRequestAbort) { try { liveRequestAbort.abort(); } catch {} liveRequestAbort = null; }
+    stopLiveCallTimer();
+    stopLiveRecOnly();
+    interruptLivePlayback(false);
+    updateLiveBadgeLabel("idle");
+    setLiveOrbState("idle");
+    syncDesktopLiveHud(false);
+    if (typeof window.__refreshDesktopDrawer === "function") window.__refreshDesktopDrawer();
+  };
+
+  const buildInstantLiveOfflineReply = (promptText, bookHits, isAr) => {
+    const q = String(promptText || "").toLowerCase();
+    const isGemini = state.gem === "GEMINI_DEFAULT";
+    const isIdentity = /(من أنت|من انت|اسمك|مين انت|عني|who are you|your name|introduce)/i.test(q);
+    const isGreeting = /^(السلام|اهلا|أهلا|اهلاً|مرحبا|مرحباً|ازيك|إزيك|عامل ايه|هلا|هاي|hello|hi|hey)\b/i.test(q.trim());
+
+    if (isIdentity) {
+      return isAr
+        ? (isGemini
+            ? "أنا مساعد Gemini الذكي، جاهز لمساعدتك بسرعة في الأسئلة والبرمجة والتحليل."
+            : "أنا الملك رمسيس الثاني، فرعون مصر العظيم وباني معبدي أبو سمبل وصاحب أول معاهدة سلام في التاريخ. اسألني ما تشاء عن حضارتنا أو أي موضوع عصري.")
+        : (isGemini
+            ? "I am Gemini, ready to help you quickly with answers, coding, and analysis."
+            : "I am King Ramses II, Pharaoh of Egypt's 19th Dynasty and builder of Abu Simbel. Ask me anything about Egypt's heritage or modern knowledge.");
+    }
+    if (isGreeting && bookHits.length === 0) {
+      return isAr
+        ? (isGemini
+            ? "أهلاً بك! صوتي ومحادثتك جاهزان الآن — اسألني ما تريد."
+            : "أهلاً بك في حضرتي الملكية! أنا رمسيس الثاني، تفضل بسؤالك في أي وقت.")
+        : "Welcome! I hear you clearly — ask me anything.";
+    }
+    if (bookHits.length > 0) {
+      const topHits = bookHits.slice(0, 2);
+      const summary = topHits.map((b) => {
+        const snippet = cleanSpeechText(b.content).slice(0, 240);
+        return `${snippet}`;
+      }).join(" ");
+      const sourceNote = isAr
+        ? `وبحسب كتاب ${topHits[0].bookTitle} (${topHits[0].pageRange}): ${summary}`
+        : `According to ${topHits[0].bookTitle} (${topHits[0].pageRange}): ${summary}`;
+      return sourceNote;
+    }
+    return isAr
+      ? "سمعت سؤالك بوضوح. ولإجابات ذكاء اصطناعي سحابية مباشرة غير محدودة، أضف مفتاح Google AI Studio المجاني من أيقونة الحساب أعلى الشاشة، أو اسألني الآن عن تاريخ مصر ورمسيس وأبو سمبل."
+      : "I heard your question clearly. For full open-ended cloud AI answers, add your free Google AI Studio key from the profile button, or ask me about Egyptology and our 18-book archive right now.";
+  };
+
+  const submitLiveInCallPrompt = async (rawText, audioPayload = null) => {
+    const isAr = state.lang === "ar";
+    const att = liveAttachment;
+    const text = (rawText || "").trim();
+    if (!text && !att && !audioPayload) return;
+
+    if (liveRequestAbort) { try { liveRequestAbort.abort(); } catch {} }
+    liveRequestAbort = new AbortController();
+    const myAbort = liveRequestAbort;
+
+    liveAttachment = null;
+    renderLiveAttachmentPill();
+    const liveInput = document.getElementById("liveChatInput");
+    if (liveInput) {
+      liveInput.value = "";
+      liveInput.style.height = "28px";
+    }
+
+    const displayEcho = audioPayload
+      ? (isAr ? "🎙️ رسالة صوتية..." : "🎙️ Voice message...")
+      : (att ? `${text || (isAr ? "حلّل هذا الملف" : "Analyze this file")} [${att.name}]` : text);
+    const echoEl = document.getElementById("liveUserTranscript");
+    if (echoEl) {
+      echoEl.textContent = `« ${displayEcho} »`;
+      echoEl.classList.remove("hidden");
+    }
+
+    stopLiveRecOnly();
+    interruptLivePlayback(false, false);
+    isLiveSpeechPaused = false;
+    livePausedResumeText = "";
+    liveSpokenFinishedChars = 0;
+    isLiveTurnBusy = true;
+    setLiveOrbState("thinking");
+    const statusEl = document.getElementById("liveStatusText");
+    if (statusEl) statusEl.textContent = isAr ? "⚡ جارٍ التحضير للرد..." : "⚡ Preparing response...";
+
+    const effectivePrompt = audioPayload
+      ? (isAr ? "استمع للرسالة الصوتية المرفقة وأجب مباشرة بأسلوب صوتي واضح وموجز (٢ إلى ٤ جمل)." : "Listen to the attached voice clip and answer clearly in 2-4 spoken sentences.")
+      : (att?.textContent
+          ? `${text || (isAr ? "حلّل هذا الملف بدقة واستخرج أهم النقاط:" : "Analyze this file carefully and summarize key points:")}\n\n[Attached File: ${att.name}]\n${att.textContent.slice(0, 12000)}`
+          : (text || (isAr ? "حلّل هذه الصورة بالتفصيل." : "Analyze this image in detail.")));
+
+    const sid = state.currentSessionId;
+    const msgs = (state.messagesBySession[sid] ||= []);
+    const historySnapshot = [...msgs];
+    const now = Date.now();
+    msgs.push({
+      id: uid("msg"),
+      sender: "USER",
+      text: displayEcho,
+      timestamp: now,
+      imageDataUrl: att?.kind === "image" ? att.dataUrl : null
+    });
+    const aiMsgId = uid("msg");
+    msgs.push({ id: aiMsgId, sender: "RAMSES", text: "", timestamp: now + 1, sources: [] });
+    saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+    renderMessages();
+
+    const isHistoricalQuery = Boolean(att) || /(رمسيس|فرعون|معبد|ابو سمبل|أبو سمبل|قادش|نفرتاري|مصر القديم|المتحف|أثر|آثار|اهرام|هرم|مومياء|هيروغليف|توت|سيتي|حتشبسوت|الكرنك|الاقصر|الأقصر|طيبة|منف|النوبة|كتاب|كتب|ramses|rameses|pharaoh|egypt|temple|abu simbel|kadesh|nefertari|museum|mummy|pyramid|sphinx|hieroglyph|dynasty)/i.test(effectivePrompt);
+    const bookHits = (state.webSearch && !audioPayload && isHistoricalQuery) ? retrieveBookPassages(effectivePrompt, 3, 2) : [];
+    const transcriptEl = document.getElementById("liveTranscriptText");
+    let finalReply = "";
+
+    // Progressive sentence-by-sentence speech queue while tokens stream in
+    let spokenCharCursor = 0;
+    let queuedSpeechSegments = 0;
+    let finishedSpeechSegments = 0;
+    let streamFinished = false;
+
+    const handleLiveSpeechCompleteCheck = () => {
+      if (!liveCallActive || myAbort.signal.aborted) return;
+      if (streamFinished && finishedSpeechSegments >= queuedSpeechSegments) {
+        isLiveSpeaking = false;
+        isLiveTurnBusy = false;
+        if (!isLiveSpeechPaused) livePausedResumeText = "";
+        setLiveOrbState(isLiveMicMuted || isLiveSpeechPaused ? "idle" : "listening");
+        if (statusEl && !isLiveSpeechPaused) {
+          statusEl.textContent = isLiveMicMuted
+            ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
+            : (liveUseAudioCaptureFallback
+                ? (isAr ? "🎙️ اضغط زر المايك للتحدث" : "🎙️ Tap Mic to speak")
+                : (isAr ? "🎙️ دورك الآن — تحدّث أو اكتب" : "🎙️ Listening for your voice..."));
+        }
+        if (!isLiveMicMuted && !isLiveSpeechPaused) scheduleLiveMicResume(320);
+      }
+    };
+
+    const enqueueLiveSpeechChunk = (segmentText, endOffset = 0) => {
+      const cleanSeg = cleanSpeechText(segmentText);
+      if (!cleanSeg || isLiveSpeakerMuted || isLiveSpeechPaused || !liveCallActive || myAbort.signal.aborted) return;
+      const shouldResetFirst = queuedSpeechSegments === 0;
+      queuedSpeechSegments++;
+      isLiveSpeaking = true;
+      setLiveOrbState("speaking");
+      if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن... (اضغط ⏸️ للإيقاف)" : "🔊 Speaking... (Tap ⏸️ to pause)";
+
+      speakText(cleanSeg, {
+        queue: !shouldResetFirst,
+        onStart: () => {
+          if (liveCallActive && !myAbort.signal.aborted && !isLiveSpeechPaused) {
+            isLiveSpeaking = true;
+            setLiveOrbState("speaking");
+          }
+        },
+        onEnd: () => {
+          if (endOffset > liveSpokenFinishedChars) {
+            liveSpokenFinishedChars = endOffset;
+          }
+          finishedSpeechSegments++;
+          handleLiveSpeechCompleteCheck();
+        }
+      });
+    };
+
+    const flushReadyStreamSpeech = (fullText, forceRemainder = false) => {
+      if (isLiveSpeakerMuted || isLiveSpeechPaused || !liveCallActive || myAbort.signal.aborted) return;
+      const unseen = fullText.slice(spokenCharCursor);
+      if (!unseen) return;
+
+      if (!forceRemainder) {
+        const match = unseen.match(/([\s\S]{18,}?[.!?؟\n]+|[\s\S]{48,}?[،,]\s)/);
+        if (match) {
+          const piece = match[1];
+          spokenCharCursor += piece.length;
+          enqueueLiveSpeechChunk(piece, spokenCharCursor);
+        }
+      } else {
+        const rest = unseen.trim();
+        spokenCharCursor = fullText.length;
+        if (rest) enqueueLiveSpeechChunk(rest, spokenCharCursor);
+      }
+    };
+
+    try {
+      if (hasValidPersonalApiKey()) {
+        finalReply = await streamGeminiResponse({
+          prompt: effectivePrompt,
+          history: historySnapshot,
+          bookHits,
+          isDeepResearch: false,
+          attachedImg: att?.kind === "image" ? att.dataUrl : null,
+          attachedMime: att?.mime || "image/jpeg",
+          attachedAudio: audioPayload?.data || null,
+          attachedAudioMime: audioPayload?.mime || "audio/webm",
+          isLiveVoice: true,
+          signal: myAbort.signal,
+          onChunk: (partial) => {
+            lastLiveSpokenReply = partial;
+            if (transcriptEl) transcriptEl.textContent = partial;
+            updateMessageText(sid, aiMsgId, partial, false);
+            flushReadyStreamSpeech(partial, false);
+          }
+        });
+      } else {
+        finalReply = att?.textContent
+          ? (isAr
+              ? `تم استلام الملف ${att.name}. أضف مفتاح Google AI Studio الشخصي لتحليل الملفات بحصة مليون ونصف توكن يومياً.`
+              : `Received ${att.name}. Add your personal Google AI Studio key for full file analysis.`)
+          : buildInstantLiveOfflineReply(effectivePrompt, bookHits, isAr);
+      }
+
+      if (myAbort.signal.aborted || !liveCallActive) {
+        isLiveTurnBusy = false;
+        return;
+      }
+
+      lastLiveSpokenReply = finalReply;
+      if (transcriptEl) transcriptEl.textContent = finalReply;
+      updateMessageText(sid, aiMsgId, finalReply, true);
+      updateMessageSources(sid, aiMsgId, bookHits.slice(0, 3));
+
+      streamFinished = true;
+      flushReadyStreamSpeech(finalReply, true);
+
+      if (isLiveSpeakerMuted || isLiveSpeechPaused || queuedSpeechSegments === 0) {
+        isLiveSpeaking = false;
+        isLiveTurnBusy = false;
+        setLiveOrbState(isLiveMicMuted || isLiveSpeechPaused ? "idle" : "listening");
+        if (statusEl && !isLiveSpeechPaused) {
+          statusEl.textContent = isLiveMicMuted
+            ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
+            : (isAr ? "🎙️ دورك الآن — تحدّث أو اكتب" : "🎙️ Listening...");
+        }
+        if (!isLiveMicMuted && !isLiveSpeechPaused) scheduleLiveMicResume(320);
+      } else {
+        handleLiveSpeechCompleteCheck();
+      }
+    } catch (err) {
+      if (myAbort.signal.aborted) {
+        isLiveTurnBusy = false;
+        isLiveSpeaking = false;
+        return;
+      }
+      isLiveTurnBusy = false;
+      isLiveSpeaking = false;
+      const errDetail = err?.name === "AbortError"
+        ? (isAr ? "انتهت مهلة الاتصال بالخادم، حاول مجدداً." : "Connection timed out, please try again.")
+        : redactApiKey(err?.message || "Network error");
+      const errMsg = isAr ? `تعذر الرد: ${errDetail}` : `Reply failed: ${errDetail}`;
+      lastLiveSpokenReply = errMsg;
+      if (transcriptEl) transcriptEl.textContent = errMsg;
+      updateMessageText(sid, aiMsgId, errMsg, true);
+      setLiveOrbState(liveCallActive && !isLiveMicMuted ? "listening" : "idle");
+      if (statusEl) statusEl.textContent = isAr ? "تعذر الرد — يمكنك المحاولة مجدداً" : "Failed — try again";
+      if (!isLiveSpeakerMuted && !isLiveSpeechPaused && liveCallActive) {
+        speakText(errMsg.slice(0, 220), { onEnd: () => scheduleLiveMicResume(380) });
+      } else {
+        scheduleLiveMicResume(500);
+      }
+    }
+  };
+
+  const startLiveAudioCaptureFallback = async () => {
+    const isAr = state.lang === "ar";
+    const statusEl = document.getElementById("liveStatusText");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (statusEl) {
+        statusEl.textContent = isAr
+          ? "💬 المتصفح يمنع المايك هنا — اكتب رسالتك أو اختر سؤالاً سريعاً وسيرد رمسيس بالصوت"
+          : "💬 Browser blocks mic here — type or tap a quick chip and Ramses will reply aloud";
+      }
+      setLiveOrbState("idle");
+      return;
+    }
+
+    if (liveMediaRecorder && liveMediaRecorder.state === "recording") {
+      liveMediaRecorder.stop();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      liveMediaStream = stream;
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      liveAudioChunks = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) liveAudioChunks.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        const blob = new Blob(liveAudioChunks, { type: recorder.mimeType || "audio/webm" });
+        stopLiveAudioRecorderOnly();
+        if (!liveCallActive || blob.size < 600) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          submitLiveInCallPrompt("", {
+            data: reader.result,
+            mime: blob.type || "audio/webm"
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+      liveMediaRecorder = recorder;
+      recorder.start();
+      setLiveOrbState("listening");
+      if (statusEl) {
+        statusEl.textContent = isAr
+          ? "🎙️ يسجّل الآن — اضغط زر المايك 🎙️ للإرسال فوراً"
+          : "🎙️ Recording — tap 🎙️ to send";
+      }
+      setTimeout(() => {
+        if (liveMediaRecorder === recorder && recorder.state === "recording") {
+          recorder.stop();
+        }
+      }, 9000);
+    } catch {
+      stopLiveAudioRecorderOnly();
+      if (statusEl) {
+        statusEl.textContent = isAr
+          ? "🎙️ يرجى السماح بالميكروفون أو الكتابة بالأسفل"
+          : "🎙️ Mic permission needed — or type below";
+      }
+      setLiveOrbState("idle");
+    }
+  };
+
+  const startLiveSpeechFallback = async () => {
+    const isAr = state.lang === "ar";
+    if (!liveCallActive || isLiveMicMuted || isLiveTurnBusy || isLiveSpeaking) return;
+    stopLiveRecOnly();
+
+    const statusEl = document.getElementById("liveStatusText");
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec || liveUseAudioCaptureFallback) {
+      updateLiveBadgeLabel("connected");
+      if (!SpeechRec) liveUseAudioCaptureFallback = true;
+      if (statusEl) {
+        statusEl.textContent = isAr
+          ? "🎙️ اضغط زر المايك للتسجيل والإرسال المباشر أو اكتب بالأسفل"
+          : "🎙️ Tap Mic 🎙️ to record voice or type below";
+      }
+      setLiveOrbState("idle");
+      return;
+    }
+
+    const rec = new SpeechRec();
+    rec.lang = isAr ? "ar-EG" : "en-US";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    let finalSpoken = "";
+    let committed = false;
+    let silenceTimer = null;
+
+    const commitTurnNow = () => {
+      if (committed) return;
+      const trimmed = finalSpoken.trim();
+      if (!trimmed) return;
+      committed = true;
+      liveRecConsecutiveErrors = 0;
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      stopLiveRecOnly();
+      submitLiveInCallPrompt(trimmed);
+    };
+
+    updateLiveBadgeLabel("connected");
+    setLiveOrbState("listening");
+    if (statusEl) statusEl.textContent = isAr ? "🎙️ أستمع إليك الآن..." : "🎙️ Listening...";
+
+    rec.onresult = (e) => {
+      liveRecConsecutiveErrors = 0;
+      let full = "";
+      let hasFinal = false;
+      for (let i = 0; i < e.results.length; i++) {
+        full += e.results[i][0]?.transcript || "";
+        if (e.results[i].isFinal) hasFinal = true;
+      }
+      finalSpoken = full;
+      const echo = document.getElementById("liveUserTranscript");
+      if (echo && full.trim()) {
+        echo.textContent = `« ${full.trim()} »`;
+        echo.classList.remove("hidden");
+      }
+      if (silenceTimer) clearTimeout(silenceTimer);
+      if (hasFinal && full.trim()) {
+        silenceTimer = setTimeout(commitTurnNow, 260);
+      } else if (full.trim().length >= 2) {
+        silenceTimer = setTimeout(commitTurnNow, 1150);
+      }
+    };
+
+    rec.onend = () => {
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if (liveRec === rec) liveRec = null;
+      if (!committed && finalSpoken.trim()) {
+        committed = true;
+        submitLiveInCallPrompt(finalSpoken.trim());
+        return;
+      }
+      if (!committed && liveCallActive && !isLiveMicMuted && !isLiveTurnBusy && !isLiveSpeaking) {
+        scheduleLiveMicResume(320);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if (liveRec === rec) liveRec = null;
+      const errCode = ev?.error || "";
+      if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+        isLiveMicMuted = true;
+        setLiveOrbState("idle");
+        if (statusEl) {
+          statusEl.textContent = isAr
+            ? "🎙️ يرجى السماح بالميكروفون (أو اكتب رسالتك بالأسفل)"
+            : "🎙️ Mic permission needed — or type below";
+        }
+        return;
+      }
+      if (errCode === "network" || errCode === "audio-capture") {
+        liveRecConsecutiveErrors++;
+        if (liveRecConsecutiveErrors >= 4 && hasValidPersonalApiKey()) {
+          liveUseAudioCaptureFallback = true;
+          if (statusEl) {
+            statusEl.textContent = isAr
+              ? "🎙️ اضغط زر المايك لتسجيل صوتك وإرساله مباشرة"
+              : "🎙️ Tap Mic 🎙️ to record and send voice";
+          }
+          setLiveOrbState("idle");
+          return;
+        }
+      } else if (errCode !== "aborted") {
+        liveRecConsecutiveErrors = 0;
+      }
+      if (liveCallActive && !isLiveMicMuted && !isLiveTurnBusy && !isLiveSpeaking && !isLiveSpeechPaused) {
+        scheduleLiveMicResume(errCode === "no-speech" ? 250 : 650);
+      }
+    };
+
+    liveRec = rec;
+    try {
+      rec.start();
+    } catch {
+      liveRec = null;
+      scheduleLiveMicResume(500);
+    }
+  };
+
+  const speakOrResumeLiveReply = () => {
+    const isAr = state.lang === "ar";
+    isLiveSpeakerMuted = false;
+    const wasPaused = isLiveSpeechPaused;
+    isLiveSpeechPaused = false;
+    syncLiveUiControls();
+
+    const statusEl = document.getElementById("liveStatusText");
+    const transcriptEl = document.getElementById("liveTranscriptText");
+    const fullText = (lastLiveSpokenReply || transcriptEl?.textContent || "").trim();
+    const reply = (wasPaused && livePausedResumeText)
+      ? livePausedResumeText
+      : (fullText || (isAr ? "أهلاً بك، أنا الملك رمسيس الثاني أستمع إليك الآن." : "Welcome, I am King Ramses II, listening now."));
+    livePausedResumeText = "";
+
+    stopLiveRecOnly();
+    isLiveSpeaking = true;
+    setLiveOrbState("speaking");
+    if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن... (اضغط ⏸️ للإيقاف)" : "🔊 Speaking... (Tap ⏸️ to pause)";
+
+    speakText(reply, {
+      queue: false,
+      onStart: () => {
+        if (liveCallActive && !isLiveSpeechPaused) {
+          isLiveSpeaking = true;
+          setLiveOrbState("speaking");
+        }
+      },
+      onEnd: () => {
+        if (!liveCallActive) return;
+        isLiveSpeaking = false;
+        setLiveOrbState(isLiveMicMuted || isLiveSpeechPaused ? "idle" : "listening");
+        if (statusEl && !isLiveSpeechPaused) {
+          statusEl.textContent = isLiveMicMuted
+            ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
+            : (isAr ? "🎙️ أستمع إليك الآن..." : "🎙️ Listening...");
+        }
+        if (!isLiveMicMuted && !isLiveSpeechPaused) scheduleLiveMicResume(320);
+      }
+    });
+  };
+
+  const startGeminiLiveWebSocket = async () => {
+    liveCallActive = true;
+    updateLiveBadgeLabel("connected");
+    if (liveUseAudioCaptureFallback) {
+      await startLiveAudioCaptureFallback();
+    } else {
+      await startLiveSpeechFallback();
+    }
+  };
+
+  const openGeminiLiveFullscreen = async (autoStart = true) => {
+    liveCallActive = true;
+    isLiveTurnBusy = false;
+    isLiveSpeaking = false;
+    isLiveSpeechPaused = false;
+    livePausedResumeText = "";
+    liveSpokenFinishedChars = 0;
+    liveUseAudioCaptureFallback = false;
+    liveRecConsecutiveErrors = 0;
+    syncDesktopLiveHud(true);
+    openModal("geminiLiveModal");
+    syncLiveUiControls();
+    startLiveCallTimer();
+    if (typeof window.__refreshDesktopDrawer === "function") window.__refreshDesktopDrawer();
+
+    const liveStage = document.getElementById("liveRamsesStage");
+    const liveOrb = document.getElementById("liveOrbVisual");
+    const show3dLive = state.gem === "RAMSES";
+    liveStage?.classList.toggle("hidden", !show3dLive);
+    liveOrb?.classList.toggle("hidden", show3dLive);
+
+    const liveMv = document.getElementById("liveRamsesModelViewer");
+    if (liveMv && show3dLive) {
+      const applyLiveSrc = (resolved) => {
+        enforceLockedNoZoomNoAutoRotate(liveMv, true);
+        if (resolved) wakeModelViewer(liveMv, resolved);
+        requestAnimationFrame(() => {
+          enforceLockedNoZoomNoAutoRotate(liveMv, true);
+          ensureModelViewerShadowAlignment(liveMv);
+          if (liveMv.loaded) {
+            if (typeof liveMv.dismissPoster === "function") liveMv.dismissPoster();
+            if (typeof liveMv.updateFraming === "function") liveMv.updateFraming();
+            if (typeof liveMv.jumpCameraToGoal === "function") liveMv.jumpCameraToGoal();
+            playRamsesAnimation(["Idle_Normal", "Idle", "Listen_Attentive"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
+          }
+        });
+      };
+      const syncLive = resolveModelUrl(SOLE_RAMSES_MODEL_PATH);
+      applyLiveSrc(syncLive);
+      if (!syncLive) {
+        resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH).then(applyLiveSrc).catch(() => {});
+      }
+    }
+
+    const isAr = state.lang === "ar";
+    const statusEl = document.getElementById("liveStatusText");
+    if (statusEl) {
+      statusEl.textContent = isAr
+        ? "متصل بجلسة الصوت الحية • تحدّث أو اكتب بالأسفل"
+        : "Live Session Ready • Speak, type, or attach files";
+    }
+
+    if (autoStart) {
+      isLiveMicMuted = false;
+      if (!isLiveSpeakerMuted) {
+        const greet = state.gem === "GEMINI_DEFAULT"
+          ? (isAr ? "أهلاً بك، تفضّل بالتحدث." : "Welcome, go ahead and speak.")
+          : (isAr ? "أهلاً بك، تفضّل بسؤالك." : "Welcome, go ahead and ask.");
+        lastLiveSpokenReply = greet;
+        isLiveSpeaking = true;
+        setLiveOrbState("speaking");
+        if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن..." : "🔊 Speaking...";
+        let greetingDone = false;
+        const finishGreetingToListen = () => {
+          if (greetingDone || !liveCallActive) return;
+          greetingDone = true;
+          isLiveSpeaking = false;
+          if (!isLiveMicMuted && !isLiveSpeechPaused && !isLiveTurnBusy) {
+            startLiveSpeechFallback();
+          } else {
+            setLiveOrbState("idle");
+          }
+        };
+        speakText(greet, {
+          queue: false,
+          onEnd: finishGreetingToListen
+        });
+        setTimeout(finishGreetingToListen, 3500);
+      } else {
+        await startGeminiLiveWebSocket();
+      }
+    } else {
+      setLiveOrbState("idle");
+    }
+  };
+
+  document.getElementById("liveOrbBtn")?.addEventListener("click", () => {
+    unlockSpeechSynthesisSync(true);
+    openGeminiLiveFullscreen(true);
+  });
+
+  document.getElementById("liveGenderToggleBtn")?.addEventListener("click", () => {
+    state.voiceGender = state.voiceGender === "MALE" ? "FEMALE" : "MALE";
+    safeSetStorage(STORAGE_KEYS.VOICE_GENDER, state.voiceGender);
+    applyThemeAndLanguage();
+    syncLiveUiControls();
+  });
+
+  document.getElementById("liveLangToggleBtn")?.addEventListener("click", () => {
+    state.lang = state.lang === "ar" ? "en" : "ar";
+    safeSetStorage(STORAGE_KEYS.LANG, state.lang);
+    applyThemeAndLanguage();
+    renderAll();
+    checkPermissionsStatus();
+    syncLiveUiControls();
+  });
+
+  document.getElementById("liveSpeakerToggleBtn")?.addEventListener("click", () => {
+    isLiveSpeakerMuted = !isLiveSpeakerMuted;
+    if (isLiveSpeakerMuted) interruptLivePlayback(true, false);
+    syncLiveUiControls();
+  });
+
+  document.getElementById("liveKeyboardToggleBtn")?.addEventListener("click", () => {
+    const wrap = document.getElementById("liveComposerWrap");
+    const btn = document.getElementById("liveKeyboardToggleBtn");
+    if (!wrap) return;
+    const hidden = wrap.classList.toggle("hidden");
+    btn?.classList.toggle("active", !hidden);
+    if (!hidden) document.getElementById("liveChatInput")?.focus();
+  });
+
+  document.getElementById("liveAttachFileBtn")?.addEventListener("click", () => {
+    document.getElementById("liveFileInput")?.click();
+  });
+
+  document.getElementById("clearLiveAttachmentBtn")?.addEventListener("click", () => {
+    liveAttachment = null;
+    renderLiveAttachmentPill();
+  });
+
+  document.getElementById("liveFileInput")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type?.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        liveAttachment = {
+          kind: "image",
+          name: file.name,
+          mime: file.type || "image/jpeg",
+          dataUrl: reader.result
+        };
+        renderLiveAttachmentPill();
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const rawText = await file.text().catch(() => "");
+      const clean = rawText.replace(/[^\x20-\x7E\u0600-\u06FF\n\r\t]/g, " ").replace(/\s+/g, " ").trim();
+      liveAttachment = {
+        kind: "file",
+        name: file.name,
+        mime: file.type || "text/plain",
+        textContent: clean || `[Binary or PDF document: ${file.name}, ${file.size} bytes]`
+      };
+      renderLiveAttachmentPill();
+    }
+    e.target.value = "";
+  });
+
+  document.getElementById("liveComposerForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    unlockSpeechSynthesisSync(true);
+    submitLiveInCallPrompt(document.getElementById("liveChatInput")?.value || "");
+  });
+
+  const liveChatInputEl = document.getElementById("liveChatInput");
+  if (liveChatInputEl) {
+    liveChatInputEl.addEventListener("input", () => {
+      liveChatInputEl.style.height = "auto";
+      liveChatInputEl.style.height = `${Math.min(96, Math.max(28, liveChatInputEl.scrollHeight || 28))}px`;
+    });
+    liveChatInputEl.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey) {
+        e.preventDefault();
+        unlockSpeechSynthesisSync(true);
+        submitLiveInCallPrompt(liveChatInputEl.value);
+      }
+    });
+  }
+
+  document.getElementById("liveMicToggleBtn")?.addEventListener("click", async () => {
+    const isAr = state.lang === "ar";
+    isLiveSpeechPaused = false;
+    livePausedResumeText = "";
+    if (liveUseAudioCaptureFallback) {
+      await startLiveAudioCaptureFallback();
+      return;
+    }
+    if (isLiveSpeaking || window.speechSynthesis?.speaking) {
+      isLiveMicMuted = false;
+      interruptLivePlayback(true, false);
+      return;
+    }
+    if (!isLiveMicMuted && (liveRec || liveRecRestartTimer)) {
+      isLiveMicMuted = true;
+      stopLiveRecOnly();
+      setLiveOrbState("idle");
+      document.getElementById("liveStatusText").textContent = isAr ? "تم إيقاف الميكروفون مؤقتاً • اضغط 🎙️ للتحدث" : "Mic paused • Tap 🎙️ to speak";
+      return;
+    }
+    isLiveMicMuted = false;
+    await startGeminiLiveWebSocket();
+  });
+
+  document.getElementById("liveSpeakBtn")?.addEventListener("click", () => {
+    speakOrResumeLiveReply();
+  });
+
+  document.getElementById("liveInterruptBtn")?.addEventListener("click", () => {
+    interruptLivePlayback(false, true);
+  });
+
+  // Keyboard Escape & Hardware Back Navigation Support
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const overlay = document.getElementById("modalOverlay");
+      if (overlay && !overlay.classList.contains("hidden")) {
+        stopGeminiLiveSession();
+        closeAllModals();
+        return;
+      }
+      const ws = document.getElementById("desktopWorkspace");
+      if (ws) {
+        ws.classList.remove("sidebar-expanded");
+        ws.classList.remove("mobile-cc-open");
+        document.getElementById("desktopDrawerBackdrop")?.classList.remove("open");
+        document.getElementById("mobileCcTriggerBtn")?.setAttribute("aria-expanded", "false");
+        document.getElementById("ccExpandToggleBtn")?.setAttribute("aria-expanded", "false");
+      }
+    }
+  });
+  window.addEventListener("popstate", () => {
+    const overlay = document.getElementById("modalOverlay");
+    if (overlay && !overlay.classList.contains("hidden")) {
+      stopGeminiLiveSession();
+      closeAllModals(true);
+    }
+  });
+  const stopLiveModal = () => {
+    stopGeminiLiveSession();
+    closeAllModals();
+  };
+  document.getElementById("liveEndCallBtn")?.addEventListener("click", stopLiveModal);
+  document.getElementById("liveCloseBtn")?.addEventListener("click", stopLiveModal);
+
+  // Resizable Mobile Vertical Split Handle (if present)
+  const handle = document.getElementById("splitDragHandle");
+  const hero = document.getElementById("heroStageSection");
+  if (handle && hero) {
+    let dragging = false;
+    let startY = 0;
+    let startH = 270;
+    handle.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      startY = e.clientY;
+      startH = hero.getBoundingClientRect().height;
+      handle.setPointerCapture?.(e.pointerId);
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const nextH = Math.max(150, Math.min(window.innerHeight * 0.56, startH + (e.clientY - startY)));
+      document.documentElement.style.setProperty("--hero-height", `${Math.round(nextH)}px`);
+    });
+    handle.addEventListener("pointerup", () => { dragging = false; });
+  }
+
+  // Resizable Desktop Horizontal Split Divider (if present)
+  const deskDiv = document.getElementById("desktopSplitDivider");
+  if (deskDiv && hero) {
+    let deskDrag = false;
+    let startX = 0;
+    let startW = 460;
+    deskDiv.addEventListener("pointerdown", (e) => {
+      deskDrag = true;
+      startX = e.clientX;
+      startW = hero.getBoundingClientRect().width;
+      deskDiv.setPointerCapture?.(e.pointerId);
+    });
+    deskDiv.addEventListener("pointermove", (e) => {
+      if (!deskDrag) return;
+      const delta = startX - e.clientX;
+      const parentW = hero.parentElement?.getBoundingClientRect().width || window.innerWidth;
+      const nextPct = Math.max(24, Math.min(54, ((startW + delta) / parentW) * 100));
+      document.documentElement.style.setProperty("--hero-desktop-width", `${nextPct.toFixed(1)}%`);
+    });
+    deskDiv.addEventListener("pointerup", () => { deskDrag = false; });
+  }
+
+  // Enhanced PWA Install Flow + iOS Add-to-Home-Screen Support & Shortcut Routing
+  const isIosDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator?.standalone === true;
+  if (isIosDevice && !isStandalone) {
+    document.getElementById("installPwaBtn")?.classList.remove("hidden");
+    document.getElementById("headerInstallBtn")?.classList.remove("hidden");
+    document.getElementById("desktopInstallBtn")?.classList.remove("hidden");
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.deferredInstallPrompt = e;
+    document.getElementById("installPwaBtn")?.classList.remove("hidden");
+    document.getElementById("headerInstallBtn")?.classList.remove("hidden");
+    document.getElementById("desktopInstallBtn")?.classList.remove("hidden");
+  });
+
+  const handleInstallTrigger = async () => {
+    const isAr = state.lang === "ar";
+    if (state.deferredInstallPrompt) {
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      document.getElementById("installPwaBtn")?.classList.add("hidden");
+      document.getElementById("headerInstallBtn")?.classList.add("hidden");
+      document.getElementById("desktopInstallBtn")?.classList.add("hidden");
+    } else if (isIosDevice) {
+      showDynamicIsland(
+        "📲 Safari",
+        isAr ? "اضغط على زر المشاركة (⬆️) ثم اختر «إضافة إلى الشاشة الرئيسية»" : "Tap Share (⬆️) then choose 'Add to Home Screen'"
+      );
+    }
+  };
+  document.getElementById("installPwaBtn")?.addEventListener("click", handleInstallTrigger);
+  document.getElementById("headerInstallBtn")?.addEventListener("click", handleInstallTrigger);
+  document.getElementById("desktopInstallBtn")?.addEventListener("click", handleInstallTrigger);
+
+  // Handle manifest shortcut deep links (?action=...)
+  try {
+    const actionParam = new URLSearchParams(window.location.search).get("action");
+    if (actionParam === "new_chat") createNewSession(true);
+    else if (actionParam === "deep_research") { state.deepResearchMode = true; renderComposerPills(); }
+    else if (actionParam === "live_voice") openGeminiLiveFullscreen(false);
+  } catch {}
+
+  // =========================================================================
+  // UNIFIED BLACK LIQUID GLASS SHELL — ANDROID CONTROL CENTER IN #desktopControlCenter
+  // =========================================================================
+  const desktopWorkspace = document.getElementById("desktopWorkspace");
+  const desktopControlCenter = document.getElementById("desktopControlCenter");
+  const androidControlCenterBody = document.getElementById("androidControlCenterBody");
+  const ccExpandToggleBtn = document.getElementById("ccExpandToggleBtn");
+  const ccRailBtns = Array.from(document.querySelectorAll("#desktopWidgetList [data-cc-rail]"));
+  const desktopDrawerBackdrop = document.getElementById("desktopDrawerBackdrop");
+  const mobileCcTriggerBtn = document.getElementById("mobileCcTriggerBtn");
+  const desktopPlusBtn = document.getElementById("desktopPlusBtn");
+  const desktopPlusMenu = document.getElementById("desktopPlusMenu");
+  const desktopMsgInput = document.getElementById("desktopMessageInput");
+  const desktopGlbInput = document.getElementById("desktopGlbFileInput");
+
+  const desktopState = {
+    keyLight: 122,
+    cameraZoom: 50,
+    glassBlur: 28,
+    chatExpanded: false,
+    stageVisible: true,
+    inline3dOpen: false
+  };
+
+  const resetDesktopRamsesView = () => {
+    const mv = document.getElementById("ramsesModelViewer");
+    if (!mv) return;
+    enforceLockedNoZoomNoAutoRotate(mv, false);
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-target", "0m 0.925m 0m");
+    mv.setAttribute("field-of-view", "24deg");
+    if (typeof mv.resetTurntableRotation === "function") mv.resetTurntableRotation();
+    if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+  };
+
+  const isControlCenterOpen = () => {
+    if (!desktopWorkspace) return false;
+    return window.innerWidth < 960
+      ? desktopWorkspace.classList.contains("mobile-cc-open")
+      : desktopWorkspace.classList.contains("sidebar-expanded");
+  };
+
+  const closeControlCenter = () => {
+    desktopWorkspace?.classList.remove("sidebar-expanded");
+    desktopWorkspace?.classList.remove("mobile-cc-open");
+    desktopDrawerBackdrop?.classList.remove("open");
+    mobileCcTriggerBtn?.setAttribute("aria-expanded", "false");
+    ccExpandToggleBtn?.setAttribute("aria-expanded", "false");
+  };
+
+  const openControlCenter = () => {
+    renderAndroidControlCenter();
+    if (window.innerWidth < 960) {
+      desktopWorkspace?.classList.add("mobile-cc-open");
+      desktopDrawerBackdrop?.classList.add("open");
+      mobileCcTriggerBtn?.setAttribute("aria-expanded", "true");
+    } else {
+      desktopWorkspace?.classList.add("sidebar-expanded");
+      ccExpandToggleBtn?.setAttribute("aria-expanded", "true");
+    }
+  };
+
+  const toggleControlCenter = () => {
+    if (isControlCenterOpen()) closeControlCenter();
+    else openControlCenter();
+  };
+
+  function renderAndroidControlCenter() {
+    if (!androidControlCenterBody) return;
+    const prevScroll = androidControlCenterBody.scrollTop || 0;
+    const isAr = state.lang === "ar";
+    const mv = document.getElementById("ramsesModelViewer");
+    const totalBooks = state.bundledBooks.length + state.customBooks.length || 18;
+    const totalSessions = state.sessions.length || 0;
+    const hasKey = hasValidPersonalApiKey();
+    const activeUser = state.firebaseUser;
+
+    const accountTitle = activeUser
+      ? (activeUser.displayName || "Google User")
+      : (isAr ? "حساب ضيف • 1.5M توكن" : "Guest • 1.5M Free Tokens");
+    const accountSub = activeUser
+      ? (activeUser.email || (hasKey ? (isAr ? "مفتاح AI Studio نشط • مزامنة سحابية" : "AI Studio Key + Cloud Sync Active") : "Google Sync Active"))
+      : (hasKey
+          ? (isAr ? "مفتاح Google AI Studio الشخصي مفعّل 🔑" : "Personal Google AI Studio Key Active 🔑")
+          : (isAr ? "اضغط لإدخال مفتاح AI Studio أو الدخول عبر Google" : "Tap to add AI Studio key or Google Sync"));
+
+    const notifBadgeText = ("Notification" in window)
+      ? (Notification.permission === "granted"
+          ? (isAr ? "الإشعارات: مفعّلة ✓" : "Alerts: Allowed ✓")
+          : (Notification.permission === "denied"
+              ? (isAr ? "الإشعارات: مرفوضة" : "Alerts: Blocked")
+              : (isAr ? "الإشعارات: عند الطلب" : "Alerts: Ask")))
+      : (isAr ? "الإشعارات: غير مدعومة" : "Alerts: N/A");
+
+    const micBadgeText = state.micPermissionState === "granted"
+      ? (isAr ? "الميكروفون: مفعّل ✓" : "Mic: Allowed ✓")
+      : state.micPermissionState === "denied"
+        ? (isAr ? "الميكروفون: مرفوض" : "Mic: Blocked")
+        : (isAr ? "الميكروفون: عند الاستخدام" : "Mic: On Demand");
+
+    const sortedRecent = [...state.sessions]
+      .sort((a, b) => (Boolean(b.isPinned) - Boolean(a.isPinned)) || (b.updatedAt - a.updatedAt))
+      .slice(0, 4);
+
+    const recentHtml = sortedRecent.length === 0
+      ? `<div style="font-size:11.5px;color:var(--desktop-text-muted);text-align:center;padding:8px 0;">${isAr ? "لا توجد محادثات محفوظة بعد" : "No saved chats yet"}</div>`
+      : sortedRecent.map((s) => {
+          const isAct = s.id === state.currentSessionId;
+          return `
+            <div class="cc-recent-item ${isAct ? "active" : ""}">
+              <button type="button" class="cc-recent-title" data-cc-select-session="${escapeHtml(s.id)}">${s.isPinned ? "📌 " : "💬 "}${escapeHtml(s.title || (isAr ? "محادثة جديدة" : "New Chat"))}</button>
+              <button type="button" class="cc-mini-icon-btn" data-cc-pin-session="${escapeHtml(s.id)}" title="${isAr ? "تثبيت" : "Pin"}" aria-label="Pin">${s.isPinned ? "📌" : "📍"}</button>
+              <button type="button" class="cc-mini-icon-btn" data-cc-del-session="${escapeHtml(s.id)}" title="${isAr ? "حذف" : "Delete"}" aria-label="Delete">🗑️</button>
+            </div>
+          `;
+        }).join("");
+
+    const switchMarkup = (id, checked, labelText) => `
+      <button type="button" class="cc-switch ${checked ? "on" : ""}" id="${id}" role="switch" aria-checked="${Boolean(checked)}" aria-label="${escapeHtml(labelText)}">
+        <span class="cc-switch-knob"></span>
+      </button>
+    `;
+
+    const availAnims = (mv && Array.isArray(mv.availableAnimations) && mv.availableAnimations.length)
+      ? mv.availableAnimations
+      : ["Idle", "Idle_Normal", "Wave_Hello", "Explain_OpenHands", "Explain_Teacher", "Think_HandOnChin", "Listen_Attentive", "Happy_Clap", "Dance_Victory", "HeroStance"];
+    const curAnim = mv?.getAttribute("animation-name") || "Idle";
+    const animOptsHtml = availAnims.map((name) =>
+      `<option value="${escapeHtml(name)}" ${name === curAnim ? "selected" : ""}>${escapeHtml(name)}</option>`
+    ).join("");
+
+    const sub3dHtml = desktopState.inline3dOpen ? `
+      <div class="cc-sub-3d-panel">
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>👁️ ${isAr ? "إظهار مسرح التمثال 3D" : "Show 3D Stage"}</strong>
+            <small>${isAr ? "عرض أو طي منطقة المجسم" : "Expand or collapse 3D canvas"}</small>
+          </div>
+          ${switchMarkup("ccStageToggleBtn", desktopState.stageVisible, "3D Stage Visibility")}
+        </div>
+        <div class="control-group">
+          <div class="control-row"><span>🎭 ${isAr ? "الحركة والأنيميشن" : "Character Animation"}</span><span class="val">${availAnims.length}</span></div>
+          <select class="cc-anim-select" id="dAnimSelect" aria-label="Select 3D Animation">${animOptsHtml}</select>
+        </div>
+        <div class="chip-grid">
+          <button type="button" class="glass-chip" data-cc-anim="Wave_Hello">👋 ${isAr ? "تحية" : "Wave"}</button>
+          <button type="button" class="glass-chip" data-cc-anim="Explain_Teacher">🗣️ ${isAr ? "شرح" : "Explain"}</button>
+          <button type="button" class="glass-chip" data-cc-anim="Think_HandOnChin">🤔 ${isAr ? "تفكير" : "Think"}</button>
+          <button type="button" class="glass-chip" data-cc-anim="Happy_Clap">👏 ${isAr ? "تصفيق" : "Clap"}</button>
+          <button type="button" class="glass-chip" data-cc-anim="Idle">🧘 ${isAr ? "هدوء" : "Idle"}</button>
+        </div>
+        <div class="control-group">
+          <div class="control-row"><span>☀️ ${isAr ? "شدة الإضاءة" : "Key Light Exposure"}</span><span class="val" id="dValLight">${desktopState.keyLight}%</span></div>
+          <input type="range" class="glass-slider" id="dSliderLight" min="40" max="200" value="${desktopState.keyLight}">
+        </div>
+        <div class="chip-grid">
+          <button type="button" class="glass-chip" id="ccResetCamBtn">⟲ ${isAr ? "إعادة ضبط المنظور" : "Reset View"}</button>
+          <button type="button" class="glass-chip" id="dLoadGlbBtn">🗿 ${isAr ? "ملف .GLB" : "Load .GLB"}</button>
+        </div>
+        <div style="font-size:11px;color:var(--desktop-text-muted);text-align:center;">👆 ${isAr ? "التدوير باللمس فقط • التكبير والدوران التلقائي معطّلان" : "Touch drag rotation only • Zoom & auto-orbit off"}</div>
+      </div>
+    ` : "";
+
+    const avatarSrc = resolveAvatarUrl();
+
+    androidControlCenterBody.innerHTML = `
+      <div class="cc-drawer-header">
+        <div class="cc-drawer-brand">
+          <img src="${avatarSrc}" alt="Ask Ramses" class="cc-drawer-logo" />
+          <div class="cc-drawer-brand-copy">
+            <strong>${isAr ? "اسأل رمسيس" : "Ask Ramses"}</strong>
+            <small>${isAr ? "مركز تحكم الذكاء الملكي" : "Royal AI Control Center"}</small>
+          </div>
+        </div>
+        <button type="button" class="cc-close-circle" id="ccCloseBtn" aria-label="${isAr ? "إغلاق مركز التحكم" : "Close Control Center"}" title="${isAr ? "إغلاق" : "Close"}">✕</button>
+      </div>
+
+      <div class="cc-divider"></div>
+
+      <button type="button" class="cc-account-card" id="ccAccountCard">
+        <span class="cc-account-avatar">${hasKey ? "🔑" : (activeUser ? escapeHtml((activeUser.displayName || "G")[0].toUpperCase()) : "👤")}</span>
+        <span class="cc-account-meta">
+          <strong>${escapeHtml(accountTitle)}</strong>
+          <small>${escapeHtml(accountSub)}</small>
+        </span>
+        <span style="color:var(--desktop-text-muted);font-size:16px;">›</span>
+      </button>
+
+      <div class="cc-quick-grid">
+        <button type="button" class="cc-action-btn gold-rim" id="ccNewChatBtn">＋ ${isAr ? "محادثة جديدة" : "New Chat"}</button>
+        <button type="button" class="cc-action-btn" id="ccHistoryBtn">📜 ${isAr ? "السجل" : "History"} (${totalSessions})</button>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head"><span>${isAr ? "الشخصية النشطة (Persona)" : "Active Persona"}</span><span>${state.gem === "RAMSES" ? "👑 3D" : "✦ Blue"}</span></div>
+        <div class="cc-segmented">
+          <button type="button" class="cc-persona-btn ${state.gem === "RAMSES" ? "active" : ""}" data-gem-mode="RAMSES">
+            <img src="${avatarSrc}" alt="Ramses" />
+            <span>${isAr ? "اسأل رمسيس" : "Ask Ramses"}</span>
+          </button>
+          <button type="button" class="cc-persona-btn ${state.gem !== "RAMSES" ? "gemini-active" : ""}" data-gem-mode="GEMINI_DEFAULT">
+            <span style="font-size:18px;width:26px;text-align:center;">✦</span>
+            <span>Gemini</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head"><span>${isAr ? "المكالمة الصوتية الحية (Live)" : "Live Voice & Speech"}</span></div>
+        <div class="waveform-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <button type="button" class="cc-action-btn gold-rim" id="ccStartLiveBtn">${liveCallActive ? (isAr ? "🔴 إنهاء المكالمة الحية" : "🔴 End Live Call") : (isAr ? "📞 مكالمة صوتية حية (Live)" : "📞 Start Live Voice Call")}</button>
+        <div class="cc-segmented">
+          <button type="button" class="cc-seg-btn ${state.voiceGender === "MALE" ? "active" : ""}" id="ccVoiceMaleBtn">👨 ${isAr ? "صوت رجل" : "Male"}</button>
+          <button type="button" class="cc-seg-btn ${state.voiceGender === "FEMALE" ? "active" : ""}" id="ccVoiceFemaleBtn">👩 ${isAr ? "صوت امرأة" : "Female"}</button>
+        </div>
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>🔊 ${isAr ? "النطق التلقائي للردود" : "Auto-Speak Replies"}</strong>
+            <small>${isAr ? "قراءة الإجابات صوتياً تلقائياً" : "Speak AI answers aloud"}</small>
+          </div>
+          ${switchMarkup("ccAutoSpeakBtn", state.autoSpeak, "Auto-Speak Replies")}
+        </div>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head"><span>${isAr ? "الأدوات والمكتبة والآثار" : "Tools, 3D & Library"}</span></div>
+        <button type="button" class="cc-row-btn" id="ccToggle3dPanelBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🗿</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "معرض الآثار والتحكم 3D" : "3D Artifacts & Lighting"}</strong>
+              <small>${desktopState.inline3dOpen ? (isAr ? "اضغط للإخفاء • إضاءة وكاميرا" : "Tap to collapse 3D controls") : (isAr ? "الإضاءة، الكاميرا، واستيراد .GLB" : "Exposure, zoom, reset & .GLB")}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-gold-accent);font-size:13px;">${desktopState.inline3dOpen ? "▴" : "▾"}</span>
+        </button>
+        ${sub3dHtml}
+
+        <button type="button" class="cc-row-btn" id="ccOpenKnowledgeBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">📚</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "إدارة الكتب والـ PDF (RAG)" : "Manage PDF & RAG Library"}</strong>
+              <small>${totalBooks}+ ${isAr ? "كتاباً مفهرساً محلياً" : "indexed volumes + uploads"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <button type="button" class="cc-row-btn" id="ccUploadBookBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">📄</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "رفع كتاب أو مستند جديد" : "Upload Custom Book / PDF"}</strong>
+              <small>${isAr ? "استيعاب فوري في البحث العميق" : "Local RAG ingestion"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <button type="button" class="cc-row-btn" id="ccOpenQuizBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🏛️</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "اختبار رمسيس الفرعوني" : "Pharaonic Knowledge Quiz"}</strong>
+              <small>${isAr ? "اختبر معلوماتك الملكية" : "Challenge yourself"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <button type="button" class="cc-row-btn" id="ccOpenBookmarksBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🔖</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "الاقتباسات والمحفوظات" : "Saved Bookmarks"}</strong>
+              <small>${state.bookmarks.length} ${isAr ? "مقتبس محفوظ" : "saved items"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <button type="button" class="cc-row-btn" id="ccExportPdfBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🖨️</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "تصدير المحادثة كملف PDF" : "Export Chat as PDF"}</strong>
+              <small>${isAr ? "طباعة أو حفظ المحادثة كاملة" : "Save full conversation"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <button type="button" class="cc-row-btn" id="ccOpenDevStudioBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🛠️</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "تطوير البرنامج (Dev Studio)" : "AI Dev Studio"}</strong>
+              <small>${isAr ? "ضبط عمق البحث والأوامر المخصصة" : "Tune RAG weight & directives"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head"><span>${isAr ? "تفضيلات النظام والواجهة" : "System Preferences"}</span></div>
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>${state.theme === "light" ? "☀️" : "🌙"} ${isAr ? "المظهر الزجاجي" : "Liquid Glass Theme"}</strong>
+            <small>${state.theme === "light" ? (isAr ? "كريستالي فاتح (Light)" : "Crystal Light") : (isAr ? "أسود ليلي زجاجي (Dark)" : "Obsidian Dark")}</small>
+          </div>
+          ${switchMarkup("ccThemeSwitchBtn", state.theme === "light", "Toggle Light or Dark Theme")}
+        </div>
+
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>🌐 ${isAr ? "البحث المباشر والكتب (RAG)" : "Live Web & Book Search"}</strong>
+            <small>${state.webSearch ? (isAr ? "مفعّل • مصادر الكتب والويب" : "On • Live sources") : (isAr ? "معطّل • استجابة سريعة" : "Off • Fast mode")}</small>
+          </div>
+          ${switchMarkup("ccWebSearchBtn", state.webSearch, "Live Search Toggle")}
+        </div>
+
+        <button type="button" class="cc-row-btn" id="ccLangBtn">
+          <span class="cc-row-left">
+            <span class="cc-row-badge">🗺️</span>
+            <span class="cc-row-copy">
+              <strong>${isAr ? "اللغة: العربية" : "Language: English"}</strong>
+              <small>${isAr ? "اضغط للتبديل إلى English" : "Tap to switch to العربية"}</small>
+            </span>
+          </span>
+          <span style="color:var(--desktop-text-muted);">›</span>
+        </button>
+
+        <div class="control-group" style="padding:2px 4px;">
+          <div class="control-row"><span>💧 ${isAr ? "ضبابية الزجاج" : "Glass Blur"}</span><span class="val" id="dValBlur">${desktopState.glassBlur}px</span></div>
+          <input type="range" class="glass-slider" id="dSliderBlur" min="10" max="45" value="${desktopState.glassBlur}">
+        </div>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head"><span>${isAr ? "الإشعارات وأذونات النظام" : "Notifications & Permissions"}</span></div>
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>🔔 ${isAr ? "تنبيهات رمسيس الذكية" : "Smart Response Alerts"}</strong>
+            <small>${isAr ? "تنبيه عند جهوز الرد" : "Notify on completion"}</small>
+          </div>
+          ${switchMarkup("ccNotifBtn", state.notifEnabled, "Smart Notifications")}
+        </div>
+        <div class="cc-switch-row">
+          <div class="cc-row-copy">
+            <strong>🕯️ ${isAr ? "حكمة اليوم الفرعونية" : "Daily Pharaoh Wisdom"}</strong>
+            <small>${isAr ? "تنبيه يومي بحكمة ملكية" : "Daily wisdom alert"}</small>
+          </div>
+          ${switchMarkup("ccDailyWisdomBtn", state.dailyWisdom, "Daily Wisdom")}
+        </div>
+        <div class="cc-perm-badges">
+          <span class="cc-perm-pill" id="ccPermNotifBadge">${notifBadgeText}</span>
+          <span class="cc-perm-pill" id="ccPermMicBadge">${micBadgeText}</span>
+        </div>
+        <div class="cc-quick-grid">
+          <button type="button" class="cc-action-btn" id="ccTestNotifBtn">🔔 ${isAr ? "تجربة إشعار" : "Test Alert"}</button>
+          <button type="button" class="cc-action-btn" id="ccGrantPermsBtn">🛡️ ${isAr ? "طلب الأذونات" : "Grant Perms"}</button>
+        </div>
+      </div>
+
+      <div class="cc-section">
+        <div class="cc-section-head">
+          <span>${isAr ? "أحدث المحادثات" : "Recent Chats"}</span>
+          <span style="display:flex;gap:8px;align-items:center;">
+            <button type="button" id="ccViewAllHistoryBtn" style="color:var(--desktop-text-primary);font-size:11px;font-weight:600;">${isAr ? "عرض الكل" : "All"}</button>
+            ${state.sessions.length ? `<button type="button" id="ccClearAllChatsBtn" style="color:#ff6b6b;font-size:11px;font-weight:600;">${isAr ? "مسح الكل" : "Clear"}</button>` : ""}
+          </span>
+        </div>
+        ${recentHtml}
+      </div>
+
+      <div class="cc-drawer-footer">Developed by Ahmed Tarck</div>
+    `;
+
+    androidControlCenterBody.scrollTop = prevScroll;
+
+    // Bind every interactive element inside Android Control Center
+    document.getElementById("ccCloseBtn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeControlCenter();
+    });
+
+    document.getElementById("ccAccountCard")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openModal("accountApiModal");
+    });
+
+    document.getElementById("ccNewChatBtn")?.addEventListener("click", () => {
+      createNewSession(true);
+      if (window.innerWidth < 960) closeControlCenter();
+    });
+
+    document.getElementById("ccHistoryBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openHistoryArchiveModal();
+    });
+
+    document.getElementById("ccViewAllHistoryBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openHistoryArchiveModal();
+    });
+
+    document.getElementById("ccClearAllChatsBtn")?.addEventListener("click", () => {
+      state.sessions = [];
+      state.messagesBySession = {};
+      saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+      saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+      createNewSession(true);
+      renderAndroidControlCenter();
+    });
+
+    androidControlCenterBody.querySelectorAll("[data-cc-select-session]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const sid = b.getAttribute("data-cc-select-session");
+        selectSession(sid);
+        if (window.innerWidth < 960) closeControlCenter();
+      });
+    });
+
+    androidControlCenterBody.querySelectorAll("[data-cc-pin-session]").forEach((b) => {
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const sid = b.getAttribute("data-cc-pin-session");
+        const sess = state.sessions.find((x) => x.id === sid);
+        if (sess) {
+          sess.isPinned = !sess.isPinned;
+          saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+          renderAll();
+        }
+      });
+    });
+
+    androidControlCenterBody.querySelectorAll("[data-cc-del-session]").forEach((b) => {
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const sid = b.getAttribute("data-cc-del-session");
+        state.sessions = state.sessions.filter((x) => x.id !== sid);
+        delete state.messagesBySession[sid];
+        saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
+        saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+        if (state.currentSessionId === sid) createNewSession(true);
+        else renderAll();
+      });
+    });
+
+    androidControlCenterBody.querySelectorAll("[data-gem-mode]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.gem = b.getAttribute("data-gem-mode");
+        safeSetStorage(STORAGE_KEYS.GEM, state.gem);
+        applyThemeAndLanguage();
+      });
+    });
+
+    document.getElementById("ccStartLiveBtn")?.addEventListener("click", () => {
+      unlockSpeechSynthesisSync(true);
+      if (window.innerWidth < 960) closeControlCenter();
+      if (liveCallActive) {
+        stopGeminiLiveSession();
+        closeAllModals();
+      } else {
+        openGeminiLiveFullscreen(true);
+      }
+    });
+
+    document.getElementById("ccVoiceMaleBtn")?.addEventListener("click", () => {
+      state.voiceGender = "MALE";
+      safeSetStorage(STORAGE_KEYS.VOICE_GENDER, "MALE");
+      applyThemeAndLanguage();
+    });
+
+    document.getElementById("ccVoiceFemaleBtn")?.addEventListener("click", () => {
+      state.voiceGender = "FEMALE";
+      safeSetStorage(STORAGE_KEYS.VOICE_GENDER, "FEMALE");
+      applyThemeAndLanguage();
+    });
+
+    document.getElementById("ccAutoSpeakBtn")?.addEventListener("click", () => {
+      state.autoSpeak = !state.autoSpeak;
+      safeSetStorage(STORAGE_KEYS.AUTO_SPEAK, String(state.autoSpeak));
+      applyThemeAndLanguage();
+    });
+
+    document.getElementById("ccToggle3dPanelBtn")?.addEventListener("click", () => {
+      desktopState.inline3dOpen = !desktopState.inline3dOpen;
+      renderAndroidControlCenter();
+    });
+
+    document.getElementById("ccStageToggleBtn")?.addEventListener("click", () => {
+      desktopState.stageVisible = !desktopState.stageVisible;
+      desktopWorkspace?.classList.toggle("mobile-chat-expanded", !desktopState.stageVisible);
+      if (window.innerWidth >= 960 && desktopWorkspace) {
+        desktopWorkspace.style.gridTemplateColumns = desktopState.stageVisible
+          ? ""
+          : "var(--desktop-sidebar-width) 0px minmax(0, 1fr)";
+      }
+      renderAndroidControlCenter();
+    });
+
+    document.getElementById("dSliderLight")?.addEventListener("input", (e) => {
+      desktopState.keyLight = Number(e.target.value);
+      const lbl = document.getElementById("dValLight");
+      if (lbl) lbl.textContent = `${desktopState.keyLight}%`;
+      if (mv) mv.setAttribute("exposure", (desktopState.keyLight / 100).toFixed(2));
+    });
+
+    document.getElementById("ccResetCamBtn")?.addEventListener("click", () => {
+      resetDesktopRamsesView();
+      showDynamicIsland("🗿", isAr ? "تمت إعادة ضبط الكاميرا" : "Camera view reset");
+    });
+
+    document.getElementById("dLoadGlbBtn")?.addEventListener("click", () => desktopGlbInput?.click());
+
+    document.getElementById("dAnimSelect")?.addEventListener("change", (e) => {
+      const anim = e.target.value;
+      playRamsesAnimation([anim], { loop: true });
+    });
+
+    androidControlCenterBody.querySelectorAll("[data-cc-anim]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const anim = btn.getAttribute("data-cc-anim");
+        playRamsesAnimation([anim], { loop: true });
+        const sel = document.getElementById("dAnimSelect");
+        if (sel && mv?.getAttribute("animation-name")) sel.value = mv.getAttribute("animation-name");
+      });
+    });
+
+    document.getElementById("ccOpenKnowledgeBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openKnowledgeHub();
+    });
+    document.getElementById("ccUploadBookBtn")?.addEventListener("click", () => {
+      document.getElementById("bookFileInput")?.click();
+    });
+    document.getElementById("ccOpenQuizBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openQuizModal();
+    });
+    document.getElementById("ccOpenBookmarksBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openBookmarksModal();
+    });
+    document.getElementById("ccExportPdfBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      window.print();
+    });
+    document.getElementById("ccOpenDevStudioBtn")?.addEventListener("click", () => {
+      if (window.innerWidth < 960) closeControlCenter();
+      openDevStudioModal();
+    });
+
+    document.getElementById("ccThemeSwitchBtn")?.addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      safeSetStorage(STORAGE_KEYS.THEME, state.theme);
+      applyThemeAndLanguage();
+    });
+
+    document.getElementById("ccWebSearchBtn")?.addEventListener("click", () => {
+      state.webSearch = !state.webSearch;
+      safeSetStorage(STORAGE_KEYS.WEB_SEARCH, String(state.webSearch));
+      applyThemeAndLanguage();
+    });
+
+    document.getElementById("ccLangBtn")?.addEventListener("click", () => {
+      state.lang = state.lang === "ar" ? "en" : "ar";
+      safeSetStorage(STORAGE_KEYS.LANG, state.lang);
+      applyThemeAndLanguage();
+      renderAll();
+      checkPermissionsStatus();
+    });
+
+    document.getElementById("dSliderBlur")?.addEventListener("input", (e) => {
+      desktopState.glassBlur = Number(e.target.value);
+      const lbl = document.getElementById("dValBlur");
+      if (lbl) lbl.textContent = `${desktopState.glassBlur}px`;
+      document.documentElement.style.setProperty("--desktop-glass-blur", `${desktopState.glassBlur}px`);
+    });
+
+    document.getElementById("ccNotifBtn")?.addEventListener("click", async () => {
+      state.notifEnabled = !state.notifEnabled;
+      safeSetStorage(STORAGE_KEYS.NOTIF_ENABLED, String(state.notifEnabled));
+      if (state.notifEnabled && "Notification" in window && Notification.permission !== "granted") {
+        await Notification.requestPermission().catch(() => {});
+      }
+      applyThemeAndLanguage();
+      checkPermissionsStatus();
+    });
+
+    document.getElementById("ccDailyWisdomBtn")?.addEventListener("click", async () => {
+      state.dailyWisdom = !state.dailyWisdom;
+      safeSetStorage(STORAGE_KEYS.DAILY_WISDOM, String(state.dailyWisdom));
+      if (state.dailyWisdom && "Notification" in window && Notification.permission !== "granted") {
+        await Notification.requestPermission().catch(() => {});
+      }
+      applyThemeAndLanguage();
+      checkPermissionsStatus();
+    });
+
+    document.getElementById("ccTestNotifBtn")?.addEventListener("click", async () => {
+      if ("Notification" in window && Notification.permission !== "granted") {
+        await Notification.requestPermission().catch(() => {});
+        checkPermissionsStatus();
+      }
+      const pool = state.lang === "ar" ? WISDOMS_AR : WISDOMS_EN;
+      const sample = pool[Math.floor(Math.random() * pool.length)];
+      dispatchWebNotification("👑 Ask Ramses", sample);
+    });
+
+    document.getElementById("ccGrantPermsBtn")?.addEventListener("click", async () => {
+      await requestAllWebPermissions();
+      renderAndroidControlCenter();
+    });
+  }
+
+  window.__refreshDesktopDrawer = () => {
+    renderAndroidControlCenter();
+  };
+
+  // Render initial Android Control Center markup right away (ready for Mobile & Desktop expand)
+  renderAndroidControlCenter();
+
+  ccExpandToggleBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleControlCenter();
+  });
+
+  desktopControlCenter?.addEventListener("click", (e) => {
+    if (window.innerWidth >= 960 && !desktopWorkspace?.classList.contains("sidebar-expanded") && !e.target.closest("[data-cc-rail]") && !e.target.closest("#ccExpandToggleBtn")) {
+      openControlCenter();
+    }
+  });
+
+  ccRailBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const action = btn.getAttribute("data-cc-rail");
+      ccRailBtns.forEach((w) => w.classList.remove("active"));
+      btn.classList.add("active");
+
+      const isAr = state.lang === "ar";
+      switch (action) {
+        case "expand":
+          openControlCenter();
+          break;
+        case "newChat":
+          createNewSession(true);
+          break;
+        case "history":
+          openHistoryArchiveModal();
+          break;
+        case "persona":
+          state.gem = state.gem === "RAMSES" ? "GEMINI_DEFAULT" : "RAMSES";
+          safeSetStorage(STORAGE_KEYS.GEM, state.gem);
+          applyThemeAndLanguage();
+          showDynamicIsland(state.gem === "RAMSES" ? "👑" : "✦", state.gem === "RAMSES" ? (isAr ? "اسأل رمسيس" : "Ask Ramses") : "Gemini Blue");
+          break;
+        case "liveCall":
+          unlockSpeechSynthesisSync(true);
+          if (liveCallActive) {
+            stopGeminiLiveSession();
+            closeAllModals();
+          } else {
+            openGeminiLiveFullscreen(true);
+          }
+          break;
+        case "3d":
+          desktopState.inline3dOpen = true;
+          openControlCenter();
+          break;
+        case "rag":
+          openKnowledgeHub();
+          break;
+        case "quiz":
+          openQuizModal();
+          break;
+        case "theme":
+          state.theme = state.theme === "light" ? "dark" : "light";
+          safeSetStorage(STORAGE_KEYS.THEME, state.theme);
+          applyThemeAndLanguage();
+          break;
+        case "lang":
+          state.lang = state.lang === "ar" ? "en" : "ar";
+          safeSetStorage(STORAGE_KEYS.LANG, state.lang);
+          applyThemeAndLanguage();
+          renderAll();
+          checkPermissionsStatus();
+          break;
+        default:
+          openControlCenter();
+          break;
+      }
+    });
+  });
+
+  mobileCcTriggerBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleControlCenter();
+  });
+
+  desktopDrawerBackdrop?.addEventListener("click", closeControlCenter);
+
+  document.addEventListener("click", (e) => {
+    if (desktopPlusMenu?.classList.contains("open") && !e.target.closest(".plus-container")) {
+      desktopPlusMenu.classList.remove("open");
+    }
+    if (window.innerWidth >= 960 && desktopWorkspace?.classList.contains("sidebar-expanded")) {
+      if (!e.target.closest("#desktopControlCenter")) {
+        desktopWorkspace.classList.remove("sidebar-expanded");
+        ccExpandToggleBtn?.setAttribute("aria-expanded", "false");
+      }
+    }
+  });
+
+  document.getElementById("desktopBrandModelBtn")?.addEventListener("click", () => {
+    openModal("modelSelectorModal");
+    document.querySelectorAll(".model-option").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-model") === state.model);
+    });
+  });
+  document.getElementById("desktopProfileAuthBtn")?.addEventListener("click", () => openModal("accountApiModal"));
+  document.getElementById("desktopFullscreenBtn")?.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch {}
+  });
+  document.getElementById("desktopExpandChatBtn")?.addEventListener("click", () => {
+    desktopState.chatExpanded = !desktopState.chatExpanded;
+    if (!desktopWorkspace) return;
+    if (window.innerWidth < 960) {
+      desktopWorkspace.classList.toggle("mobile-chat-expanded", desktopState.chatExpanded);
+    } else {
+      desktopWorkspace.style.gridTemplateColumns = desktopState.chatExpanded
+        ? "var(--desktop-sidebar-width) 0px minmax(0, 1fr)"
+        : "";
+    }
+  });
+
+  document.getElementById("desktopHistoryBannerBtn")?.addEventListener("click", openHistoryArchiveModal);
+  document.getElementById("desktopScrollToBottomBtn")?.addEventListener("click", () => scrollChatToBottom(true));
+  document.getElementById("desktopChatScroll")?.addEventListener("scroll", () => {
+    const scroller = document.getElementById("desktopChatScroll");
+    if (!scroller) return;
+    const distFromBottom = (scroller.scrollHeight || 0) - (scroller.scrollTop || 0) - (scroller.clientHeight || 0);
+    autoFollowWebScroll = distFromBottom <= 56;
+    updateScrollToBottomVisibility();
+  });
+
+  desktopPlusBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    desktopPlusMenu?.classList.toggle("open");
+  });
+  desktopPlusMenu?.querySelectorAll("button").forEach((item) => {
+    item.addEventListener("click", () => {
+      const action = item.dataset.action;
+      desktopPlusMenu.classList.remove("open");
+      if (action === "research") {
+        state.deepResearchMode = !state.deepResearchMode;
+        renderComposerPills();
+        desktopMsgInput?.focus();
+      } else if (action === "image") {
+        document.getElementById("imageFileInput")?.click();
+      } else if (action === "book") {
+        document.getElementById("bookFileInput")?.click();
+      } else if (action === "glb") {
+        desktopGlbInput?.click();
+      }
+    });
+  });
+
+  document.getElementById("desktopDeepResearchBtn")?.addEventListener("click", () => {
+    state.deepResearchMode = !state.deepResearchMode;
+    renderComposerPills();
+    desktopMsgInput?.focus();
+  });
+  document.getElementById("desktopUploadImageBtn")?.addEventListener("click", () => {
+    document.getElementById("imageFileInput")?.click();
+  });
+  document.getElementById("desktopClearImgBtn")?.addEventListener("click", () => {
+    state.attachedImageDataUrl = null;
+    state.attachedImageMime = null;
+    renderComposerPills();
+  });
+  document.getElementById("desktopMicBtn")?.addEventListener("click", toggleVoiceInput);
+  document.getElementById("desktopVoiceWaveBtn")?.addEventListener("click", () => {
+    unlockSpeechSynthesisSync(true);
+    if (liveCallActive) {
+      stopGeminiLiveSession();
+      closeAllModals();
+    } else {
+      openGeminiLiveFullscreen(true);
+    }
+  });
+  document.getElementById("desktopEndVoiceHudBtn")?.addEventListener("click", () => {
+    stopGeminiLiveSession();
+    closeAllModals();
+  });
+
+  desktopMsgInput?.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.keyCode === 13) && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(desktopMsgInput.value);
+    }
+  });
+
+  desktopGlbInput?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const blobUrl = URL.createObjectURL(file);
+    const mv = document.getElementById("ramsesModelViewer");
+    if (mv) {
+      state.gem = "RAMSES";
+      safeSetStorage(STORAGE_KEYS.GEM, "RAMSES");
+      applyThemeAndLanguage();
+      mv.setAttribute("src", blobUrl);
+      mv.src = blobUrl;
+      showDynamicIsland("🗿", `${file.name} loaded`);
+    }
+    e.target.value = "";
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth >= 960) {
+      desktopWorkspace?.classList.remove("mobile-cc-open");
+      desktopDrawerBackdrop?.classList.remove("open");
+      desktopWorkspace?.classList.remove("mobile-chat-expanded");
+      mobileCcTriggerBtn?.setAttribute("aria-expanded", "false");
+    } else if (desktopWorkspace) {
+      desktopWorkspace.classList.remove("sidebar-expanded");
+      desktopWorkspace.style.gridTemplateColumns = "";
+    }
+    syncModelViewerStageHost();
+  });
+  syncModelViewerStageHost();
+}
+
+function setAvatarStatus(label) {
+  const el = document.getElementById("avatarStatusLabel");
+  if (el) el.textContent = label;
+}
+
+async function registerServiceWorker() {
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    try {
+      await navigator.serviceWorker.register("./sw.js");
+    } catch {}
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
