@@ -522,10 +522,14 @@ private fun FilamentAvatarViewport(
             }
         }
 
-        // 2. Fallback to built-in Ramses.final.glb (instant 0ms cache hit after first load)
+        // 2. Fallback to built-in Ramses.final.glb (instant 0ms cache hit after first load), then Ramses.original.glb
         if (resolvedNode == null) {
             resolvedNode = shared.getOrLoadAssetNode(
                 assetPath = "models/Ramses.final.glb",
+                initialScale = baseScale,
+                slotKey = sceneSlot
+            ) ?: shared.getOrLoadAssetNode(
+                assetPath = "models/Ramses.original.glb",
                 initialScale = baseScale,
                 slotKey = sceneSlot
             )

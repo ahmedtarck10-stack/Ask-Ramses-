@@ -287,6 +287,7 @@ private fun FilamentArtifactViewport(
             candidatePaths.add(modelAssetPath)
         }
         candidatePaths.add("models/Ramses.final.glb")
+        candidatePaths.add("models/Ramses.original.glb")
 
         for (path in candidatePaths.distinct()) {
             try {
