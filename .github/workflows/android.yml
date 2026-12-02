@@ -130,7 +130,7 @@ jobs:
         shell: bash
         run: |
           ls -lh app/src/main/assets/models/
-          test -f app/src/main/assets/models/Ramses.final.glb
+          test -s app/src/main/assets/models/Ramses.final.glb
 
       - name: Build Debug APK
         shell: bash
@@ -141,13 +141,13 @@ jobs:
             --no-configuration-cache \
             --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2 2>&1 | tee ci-build-apk.log; then
             echo ""
+            echo "================ COMPILER ERRORS ================"
+            grep -E "^e: |error: " ci-build-apk.log | head -n 40 || true
             echo "================ FAILURE SUMMARY ================"
-            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=45) exit}' ci-build-apk.log
-            echo "================ LAST CAUSES ===================="
-            grep -E "Caused by:|Execution failed for task|ERROR:|Exception:" ci-build-apk.log | tail -n 15 || true
+            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=35) exit}' ci-build-apk.log
             exit 1
           fi
 
@@ -160,13 +160,13 @@ jobs:
             --no-configuration-cache \
             --console=plain \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2 2>&1 | tee ci-test.log; then
             echo ""
+            echo "================ COMPILER / TEST ERRORS ================"
+            grep -E "^e: |error: |FAILED$" ci-test.log | head -n 40 || true
             echo "================ FAILURE SUMMARY ================"
-            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=45) exit}' ci-test.log
-            echo "================ LAST CAUSES ===================="
-            grep -E "Caused by:|Execution failed for task|ERROR:|Exception:" ci-test.log | tail -n 15 || true
+            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=35) exit}' ci-test.log
             exit 1
           fi
 
