@@ -522,14 +522,10 @@ private fun FilamentAvatarViewport(
             }
         }
 
-        // 2. Fallback to built-in Ramses.final.glb (instant 0ms cache hit after first load), then Ramses.original.glb
+        // 2. Load built-in rigged Ramses.final.glb (159 animations + 27 facial lip-sync morph targets)
         if (resolvedNode == null) {
             resolvedNode = shared.getOrLoadAssetNode(
                 assetPath = "models/Ramses.final.glb",
-                initialScale = baseScale,
-                slotKey = sceneSlot
-            ) ?: shared.getOrLoadAssetNode(
-                assetPath = "models/Ramses.original.glb",
                 initialScale = baseScale,
                 slotKey = sceneSlot
             )

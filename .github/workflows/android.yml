@@ -68,9 +68,7 @@ jobs:
         shell: bash
         run: |
           ls -lh app/src/main/assets/models/
-          if [ ! -f app/src/main/assets/models/Ramses.final.glb ]; then
-            echo "::notice::app/src/main/assets/models/Ramses.final.glb is missing; build uses Ramses.original.glb fallback."
-          fi
+          test -f app/src/main/assets/models/Ramses.final.glb
 
       - name: Run unit and Robolectric tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace

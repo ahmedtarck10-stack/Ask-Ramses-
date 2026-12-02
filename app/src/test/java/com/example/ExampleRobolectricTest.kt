@@ -340,18 +340,11 @@ class ExampleRobolectricTest {
   @Test
   fun `all bundled 3D GLB avatar and artifact models have valid glTF 2 binary headers and lengths`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    val availableModels = context.assets.list("models")?.toSet().orEmpty()
-    val requiredPaths = listOf(
-      "models/Ramses.original.glb"
+    val glbPaths = listOf(
+      "models/Ramses.final.glb"
     ) + com.example.data.model.RamsesArtifact.ALL_ARTIFACTS.map { it.modelPath }
-    val glbPaths = buildList {
-      if ("Ramses.final.glb" in availableModels) {
-        add("models/Ramses.final.glb")
-      }
-      addAll(requiredPaths)
-    }
 
-    assertTrue("Expected at least 6 bundled GLB models", glbPaths.distinct().size >= 6)
+    assertEquals("Expected 6 bundled GLB models", 6, glbPaths.distinct().size)
 
     for (assetPath in glbPaths.distinct()) {
       val bytes = context.assets.open(assetPath).use { it.readBytes() }
@@ -374,6 +367,20 @@ class ExampleRobolectricTest {
       assertEquals("2.0", gltfJson.getJSONObject("asset").getString("version"))
       assertTrue("Expected non-empty nodes in $assetPath", gltfJson.getJSONArray("nodes").length() > 0)
       assertTrue("Expected non-empty meshes in $assetPath", gltfJson.getJSONArray("meshes").length() > 0)
+
+      if (assetPath == "models/Ramses.final.glb") {
+        val animations = gltfJson.optJSONArray("animations")
+        assertTrue(
+          "Expected rigged Ramses.final.glb to contain at least 159 animations, found ${animations?.length() ?: 0}",
+          animations != null && animations.length() >= 159
+        )
+        val firstMeshExtras = gltfJson.getJSONArray("meshes").getJSONObject(0).optJSONObject("extras")
+        val targetNames = firstMeshExtras?.optJSONArray("targetNames")
+        assertTrue(
+          "Expected rigged Ramses.final.glb to declare facial morph targets including jawOpen",
+          targetNames != null && targetNames.length() >= 27 && targetNames.optString(0) == "jawOpen"
+        )
+      }
     }
   }
 
