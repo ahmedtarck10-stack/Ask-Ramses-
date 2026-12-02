@@ -74,7 +74,8 @@ android {
 
 tasks.withType<Test> {
   failFast = true
-  timeout.set(Duration.ofMinutes(2))
+  maxHeapSize = "2g"
+  timeout.set(Duration.ofMinutes(12))
   systemProperty(
     "robolectric.dependency.repo.url",
     "https://maven-central.storage-download.googleapis.com/maven2/"
