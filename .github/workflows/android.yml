@@ -133,6 +133,7 @@ jobs:
           test -s app/src/main/assets/models/Ramses.final.glb
 
       - name: Build Debug APK
+        id: build_apk
         shell: bash
         run: |
           set -o pipefail
@@ -181,6 +182,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload Debug APK artifact
+        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ask-ramses-debug-apk
@@ -188,6 +190,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Web index.html artifact
+        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ask-ramses-web-index
