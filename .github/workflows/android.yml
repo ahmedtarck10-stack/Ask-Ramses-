@@ -105,17 +105,19 @@ jobs:
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
             fi
+          fi
+          if [ ! -f debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
@@ -131,24 +133,52 @@ jobs:
           test -f app/src/main/assets/models/Ramses.final.glb
 
       - name: Build Debug APK
-        run: >
-          gradle :app:assembleDebug
-          --no-daemon
-          --no-configuration-cache
-          --console=plain
-          --stacktrace
-          -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
-          -Dorg.gradle.workers.max=2
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! gradle :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --console=plain \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 2>&1 | tee ci-build-apk.log; then
+            echo ""
+            echo "================ FAILURE SUMMARY ================"
+            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=45) exit}' ci-build-apk.log
+            echo "================ LAST CAUSES ===================="
+            grep -E "Caused by:|Execution failed for task|ERROR:|Exception:" ci-build-apk.log | tail -n 15 || true
+            exit 1
+          fi
 
       - name: Run unit and Robolectric tests
-        run: >
-          gradle :app:testDebugUnitTest
-          --no-daemon
-          --no-configuration-cache
-          --console=plain
-          --stacktrace
-          -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
-          -Dorg.gradle.workers.max=2
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! gradle :app:testDebugUnitTest \
+            --no-daemon \
+            --no-configuration-cache \
+            --console=plain \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 2>&1 | tee ci-test.log; then
+            echo ""
+            echo "================ FAILURE SUMMARY ================"
+            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=45) exit}' ci-test.log
+            echo "================ LAST CAUSES ===================="
+            grep -E "Caused by:|Execution failed for task|ERROR:|Exception:" ci-test.log | tail -n 15 || true
+            exit 1
+          fi
+
+      - name: Upload CI build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-failure-logs
+          path: |
+            ci-build-apk.log
+            ci-test.log
+          if-no-files-found: ignore
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
