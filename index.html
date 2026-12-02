@@ -4683,7 +4683,7 @@ body.theme-light .plus-menu {
 
   .center-stage {
     flex: none;
-    height: clamp(315px, 53dvh, 500px);
+    height: clamp(335px, 54dvh, 520px);
     width: 100%;
     border-radius: 20px;
     padding-block: 0;
@@ -4691,7 +4691,7 @@ body.theme-light .plus-menu {
   }
 
   .workspace.mobile-has-messages .center-stage {
-    height: clamp(240px, 34dvh, 320px);
+    height: clamp(285px, 40dvh, 390px);
   }
 
   #glb-canvas-container,
@@ -4984,9 +4984,9 @@ body.theme-light .plus-menu {
             shadow-intensity="0.85"
             exposure="1.26"
             camera-target="0m 0.925m 0m"
-            camera-orbit="0deg 84deg 4.60m"
-            min-camera-orbit="auto 78deg 4.60m"
-            max-camera-orbit="auto 88deg 4.60m"
+            camera-orbit="0deg 84deg 4.05m"
+            min-camera-orbit="auto 78deg 4.05m"
+            max-camera-orbit="auto 88deg 4.05m"
             field-of-view="24deg"
             min-field-of-view="24deg"
             max-field-of-view="24deg"
@@ -5420,9 +5420,9 @@ body.theme-light .plus-menu {
               shadow-intensity="0.9"
               exposure="1.28"
               camera-target="0m 0.925m 0m"
-              camera-orbit="0deg 84deg 4.65m"
-              min-camera-orbit="auto 78deg 4.65m"
-              max-camera-orbit="auto 88deg 4.65m"
+              camera-orbit="0deg 84deg 4.15m"
+              min-camera-orbit="auto 78deg 4.15m"
+              max-camera-orbit="auto 88deg 4.15m"
               field-of-view="24deg"
               min-field-of-view="24deg"
               max-field-of-view="24deg"
@@ -6829,7 +6829,7 @@ function playRamsesAnimation(preferredNames, options = {}) {
 
 function enforceLockedNoZoomNoAutoRotate(mv, isLive = false) {
   if (!mv) return;
-  const dist = isLive ? "4.65m" : "4.60m";
+  const dist = isLive ? "4.15m" : "4.05m";
   mv.removeAttribute("auto-rotate");
   mv.removeAttribute("auto-rotate-delay");
   mv.removeAttribute("rotation-per-second");
@@ -6889,7 +6889,7 @@ function setupModelViewerStage() {
       mv.dataset.stageEventsBound = "true";
       mv.addEventListener("load", () => {
         enforceLockedNoZoomNoAutoRotate(mv, isLive);
-        mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.65m" : "0deg 84deg 4.60m");
+        mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.15m" : "0deg 84deg 4.05m");
         ensureModelViewerShadowAlignment(mv);
         if (typeof mv.dismissPoster === "function") mv.dismissPoster();
         if (typeof mv.updateFraming === "function") mv.updateFraming();
@@ -9789,7 +9789,7 @@ function bindUI() {
     const mv = document.getElementById("ramsesModelViewer");
     if (!mv) return;
     enforceLockedNoZoomNoAutoRotate(mv, false);
-    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.05m");
     mv.setAttribute("camera-target", "0m 0.925m 0m");
     mv.setAttribute("field-of-view", "24deg");
     if (typeof mv.resetTurntableRotation === "function") {
@@ -11328,7 +11328,7 @@ function bindUI() {
     const mv = document.getElementById("ramsesModelViewer");
     if (!mv) return;
     enforceLockedNoZoomNoAutoRotate(mv, false);
-    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.05m");
     mv.setAttribute("camera-target", "0m 0.925m 0m");
     mv.setAttribute("field-of-view", "24deg");
     if (typeof mv.resetTurntableRotation === "function") mv.resetTurntableRotation();

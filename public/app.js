@@ -229,7 +229,7 @@ function playRamsesAnimation(preferredNames, options = {}) {
 
 function enforceLockedNoZoomNoAutoRotate(mv, isLive = false) {
   if (!mv) return;
-  const dist = isLive ? "4.65m" : "4.60m";
+  const dist = isLive ? "4.15m" : "4.05m";
   mv.removeAttribute("auto-rotate");
   mv.removeAttribute("auto-rotate-delay");
   mv.removeAttribute("rotation-per-second");
@@ -289,7 +289,7 @@ function setupModelViewerStage() {
       mv.dataset.stageEventsBound = "true";
       mv.addEventListener("load", () => {
         enforceLockedNoZoomNoAutoRotate(mv, isLive);
-        mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.65m" : "0deg 84deg 4.60m");
+        mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.15m" : "0deg 84deg 4.05m");
         ensureModelViewerShadowAlignment(mv);
         if (typeof mv.dismissPoster === "function") mv.dismissPoster();
         if (typeof mv.updateFraming === "function") mv.updateFraming();
@@ -3189,7 +3189,7 @@ function bindUI() {
     const mv = document.getElementById("ramsesModelViewer");
     if (!mv) return;
     enforceLockedNoZoomNoAutoRotate(mv, false);
-    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.05m");
     mv.setAttribute("camera-target", "0m 0.925m 0m");
     mv.setAttribute("field-of-view", "24deg");
     if (typeof mv.resetTurntableRotation === "function") {
@@ -4728,7 +4728,7 @@ function bindUI() {
     const mv = document.getElementById("ramsesModelViewer");
     if (!mv) return;
     enforceLockedNoZoomNoAutoRotate(mv, false);
-    mv.setAttribute("camera-orbit", "0deg 84deg 4.60m");
+    mv.setAttribute("camera-orbit", "0deg 84deg 4.05m");
     mv.setAttribute("camera-target", "0m 0.925m 0m");
     mv.setAttribute("field-of-view", "24deg");
     if (typeof mv.resetTurntableRotation === "function") mv.resetTurntableRotation();

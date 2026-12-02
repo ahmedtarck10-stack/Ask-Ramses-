@@ -852,7 +852,7 @@ fun RamsesApp(
                             val totalHeightDp = maxHeight
                             val totalHeightPx = with(density) { totalHeightDp.toPx().coerceAtLeast(1f) }
                             val hasConversation = messages.isNotEmpty() || streamingMessage != null || isLoading
-                            val defaultTopFraction = if (hasConversation) 0.22f else 0.36f
+                            val defaultTopFraction = if (hasConversation) 0.34f else 0.44f
 
                             var manualTopFraction by rememberSaveable { mutableStateOf<Float?>(null) }
                             var isDraggingSplitHandle by remember { mutableStateOf(false) }
@@ -873,7 +873,7 @@ fun RamsesApp(
                             )
                             val top3DHeight = totalHeightDp * animatedTopFraction
                             val bottomSheetHeight = (totalHeightDp - top3DHeight).coerceAtLeast(108.dp)
-                            val avatarScaleMultiplier = 0.96f
+                            val avatarScaleMultiplier = 1.15f
                             val avatarVerticalOffset = 0.0f
 
                             Box(
