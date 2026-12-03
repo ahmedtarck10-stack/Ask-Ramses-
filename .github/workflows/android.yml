@@ -140,17 +140,18 @@ jobs:
           if ! gradle :app:assembleDebug \
             --no-daemon \
             --no-configuration-cache \
+            --no-build-cache \
             --console=plain \
             --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2 2>&1 | tee ci-build-apk.log; then
-            echo ""
+            -Dorg.gradle.workers.max=2 > ci-build-apk.log 2>&1; then
+            echo "================ WHAT WENT WRONG ================"
+            awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-apk.log
             echo "================ COMPILER ERRORS ================"
-            grep -E "^e: |error: " ci-build-apk.log | head -n 40 || true
-            echo "================ FAILURE SUMMARY ================"
-            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=35) exit}' ci-build-apk.log
+            grep -E "^e: |error: |FAILED$" ci-build-apk.log | tail -n 30 || true
             exit 1
           fi
+          tail -n 15 ci-build-apk.log
 
       - name: Run unit and Robolectric tests
         shell: bash
@@ -159,17 +160,18 @@ jobs:
           if ! gradle :app:testDebugUnitTest \
             --no-daemon \
             --no-configuration-cache \
+            --no-build-cache \
             --console=plain \
             --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2 2>&1 | tee ci-test.log; then
-            echo ""
+            -Dorg.gradle.workers.max=2 > ci-test.log 2>&1; then
+            echo "================ WHAT WENT WRONG ================"
+            awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-test.log
             echo "================ COMPILER / TEST ERRORS ================"
-            grep -E "^e: |error: |FAILED$" ci-test.log | head -n 40 || true
-            echo "================ FAILURE SUMMARY ================"
-            awk '/^FAILURE: Build failed/{flag=1} flag{print; count++; if(count>=35) exit}' ci-test.log
+            grep -E "^e: |error: |FAILED$" ci-test.log | tail -n 30 || true
             exit 1
           fi
+          tail -n 20 ci-test.log
 
       - name: Upload CI build logs on failure
         if: failure()
