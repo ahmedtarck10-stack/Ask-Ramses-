@@ -122,10 +122,10 @@ jobs:
 
           RELEASE_KS="${{ github.workspace }}/my-upload-key.jks"
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
-            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | tr -d '\r\n' | base64 -d > "$RELEASE_KS"
-            echo "KEYSTORE_PATH=$RELEASE_KS" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=${{ secrets.STORE_PASSWORD }}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+            printf '%s' "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | tr -d '\r\n ' | base64 -d > "$RELEASE_KS"
+            printf 'KEYSTORE_PATH=%s\n' "$RELEASE_KS" >> "$GITHUB_ENV"
+            printf 'STORE_PASSWORD=%s\n' "${{ secrets.STORE_PASSWORD }}" >> "$GITHUB_ENV"
+            printf 'KEY_PASSWORD=%s\n' "${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
           else
             rm -f "$RELEASE_KS"
             keytool -genkeypair -v \
@@ -137,9 +137,9 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Ask Ramses CI Release,O=Ask Ramses,C=EG"
-            echo "KEYSTORE_PATH=$RELEASE_KS" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=android123" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=android123" >> "$GITHUB_ENV"
+            printf 'KEYSTORE_PATH=%s\n' "$RELEASE_KS" >> "$GITHUB_ENV"
+            printf 'STORE_PASSWORD=android123\n' >> "$GITHUB_ENV"
+            printf 'KEY_PASSWORD=android123\n' >> "$GITHUB_ENV"
           fi
 
           if [ ! -f .env ] && [ -f .env.example ]; then
@@ -171,7 +171,11 @@ jobs:
             echo "================ WHAT WENT WRONG ================"
             awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-debug.log
             echo "================ COMPILER ERRORS ================"
-            grep -E "^e: |error: |FAILED$" ci-build-debug.log | tail -n 30 || true
+            if grep -Eiq "^e: |error:|exception:|FAILED$" ci-build-debug.log; then
+              grep -Ei "^e: |error:|exception:|FAILED$" ci-build-debug.log | tail -n 30
+            else
+              tail -n 35 ci-build-debug.log
+            fi
             exit 1
           fi
           tail -n 15 ci-build-debug.log
@@ -192,7 +196,11 @@ jobs:
             echo "================ WHAT WENT WRONG ================"
             awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-release.log
             echo "================ COMPILER ERRORS ================"
-            grep -E "^e: |error: |FAILED$" ci-build-release.log | tail -n 30 || true
+            if grep -Eiq "^e: |error:|exception:|FAILED$" ci-build-release.log; then
+              grep -Ei "^e: |error:|exception:|FAILED$" ci-build-release.log | tail -n 30
+            else
+              tail -n 35 ci-build-release.log
+            fi
             exit 1
           fi
           tail -n 15 ci-build-release.log
@@ -213,7 +221,11 @@ jobs:
             echo "================ WHAT WENT WRONG ================"
             awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-test.log
             echo "================ COMPILER / TEST ERRORS ================"
-            grep -E "^e: |error: |FAILED$" ci-test.log | tail -n 30 || true
+            if grep -Eiq "^e: |error:|exception:|FAILED$" ci-test.log; then
+              grep -Ei "^e: |error:|exception:|FAILED$" ci-test.log | tail -n 30
+            else
+              tail -n 35 ci-test.log
+            fi
             exit 1
           fi
           tail -n 20 ci-test.log
