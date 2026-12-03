@@ -1,4 +1,4 @@
-name: Android CI Build
+name: Android CI/CD Build & Release
 
 on:
   push:
@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build APK, Run Tests & Package Web Index
+    name: Build Debug & Release APKs, Run Robolectric Tests & Release
     runs-on: ubuntu-latest
 
     steps:
@@ -99,7 +99,7 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare debug keystore and environment
+      - name: Prepare keystores and environment
         shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
@@ -119,6 +119,29 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+
+          RELEASE_KS="${{ github.workspace }}/my-upload-key.jks"
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.STORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | tr -d '\r\n' | base64 -d > "$RELEASE_KS"
+            echo "KEYSTORE_PATH=$RELEASE_KS" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${{ secrets.STORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            rm -f "$RELEASE_KS"
+            keytool -genkeypair -v \
+              -keystore "$RELEASE_KS" \
+              -storepass android123 \
+              -alias upload \
+              -keypass android123 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Ask Ramses CI Release,O=Ask Ramses,C=EG"
+            echo "KEYSTORE_PATH=$RELEASE_KS" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android123" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android123" >> "$GITHUB_ENV"
+          fi
+
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
@@ -133,7 +156,7 @@ jobs:
           test -s app/src/main/assets/models/Ramses.final.glb
 
       - name: Build Debug APK
-        id: build_apk
+        id: build_debug_apk
         shell: bash
         run: |
           set -o pipefail
@@ -144,16 +167,38 @@ jobs:
             --console=plain \
             --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2 > ci-build-apk.log 2>&1; then
+            -Dorg.gradle.workers.max=2 > ci-build-debug.log 2>&1; then
             echo "================ WHAT WENT WRONG ================"
-            awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-apk.log
+            awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-debug.log
             echo "================ COMPILER ERRORS ================"
-            grep -E "^e: |error: |FAILED$" ci-build-apk.log | tail -n 30 || true
+            grep -E "^e: |error: |FAILED$" ci-build-debug.log | tail -n 30 || true
             exit 1
           fi
-          tail -n 15 ci-build-apk.log
+          tail -n 15 ci-build-debug.log
+
+      - name: Build Release APK
+        id: build_release_apk
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! gradle :app:assembleRelease \
+            --no-daemon \
+            --no-configuration-cache \
+            --no-build-cache \
+            --console=plain \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 > ci-build-release.log 2>&1; then
+            echo "================ WHAT WENT WRONG ================"
+            awk '/^\* What went wrong:/{flag=1} /^\* Try:/{exit} flag{print}' ci-build-release.log
+            echo "================ COMPILER ERRORS ================"
+            grep -E "^e: |error: |FAILED$" ci-build-release.log | tail -n 30 || true
+            exit 1
+          fi
+          tail -n 15 ci-build-release.log
 
       - name: Run unit and Robolectric tests
+        id: run_tests
         shell: bash
         run: |
           set -o pipefail
@@ -179,22 +224,43 @@ jobs:
         with:
           name: ci-failure-logs
           path: |
-            ci-build-apk.log
+            ci-build-debug.log
+            ci-build-release.log
             ci-test.log
           if-no-files-found: ignore
 
       - name: Upload Debug APK artifact
-        if: steps.build_apk.outcome == 'success'
+        if: steps.build_debug_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ask-ramses-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Upload Release APK artifact
+        if: steps.build_release_apk.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ask-ramses-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
       - name: Upload Web index.html artifact
-        if: steps.build_apk.outcome == 'success'
+        if: steps.build_debug_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ask-ramses-web-index
           path: index.html
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: success() && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-build-${{ github.run_number }}
+          name: Ask Ramses v1.0 (Build #${{ github.run_number }})
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
+            index.html
