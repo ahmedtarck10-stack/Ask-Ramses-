@@ -103,6 +103,18 @@ class ExampleUnitTest {
                 "models/gemini-3.1-flash-live-preview"
             )
         )
+        assertEquals(
+            "gemini-2.5-flash",
+            com.example.data.api.GeminiApiClient.resolveApiEndpointModel("gemini-4-hydrogen")
+        )
+        assertEquals(
+            "gemini-2.5-flash",
+            com.example.data.api.GeminiApiClient.resolveApiEndpointModel("gemini-3.8-flash")
+        )
+        assertEquals(
+            "gemini-2.5-flash-lite",
+            com.example.data.api.GeminiApiClient.resolveApiEndpointModel("gemini-3.1-flash-lite")
+        )
     }
 
     @Test

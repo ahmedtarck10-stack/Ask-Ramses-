@@ -648,7 +648,7 @@ private fun FilamentAvatarViewport(
             childNodes = activeNodes,
             pureBlackBackground = pureBlackBackground,
             environmentTheme = environmentTheme,
-            useMediaOverlayZOrder = false,
+            useMediaOverlayZOrder = (sceneSlot == "live"),
             onSceneFailed = onSceneFailed
         )
 

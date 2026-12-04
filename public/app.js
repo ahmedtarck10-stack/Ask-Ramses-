@@ -198,18 +198,60 @@ function ensureModelViewerShadowAlignment(mv) {
   const styleEl = document.createElement("style");
   styleEl.id = "ramsesMvCenterFix";
   styleEl.textContent = [
-    ":host{direction:ltr!important;text-align:center!important;}",
+    ":host{direction:ltr!important;text-align:center!important;display:block!important;}",
     ".container{width:100%!important;height:100%!important;direction:ltr!important;}",
     ".userInput{width:100%!important;height:100%!important;}",
     ".slot.canvas{left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;direction:ltr!important;}",
-    "canvas{left:0!important;top:0!important;right:auto!important;bottom:auto!important;margin:0!important;}"
+    "canvas{display:block!important;width:100%!important;height:100%!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;margin:0!important;object-fit:contain!important;}"
   ].join("");
   root.appendChild(styleEl);
+}
+
+function syncModelViewerViewport(mv) {
+  if (!mv) return;
+  const runSync = () => {
+    ensureModelViewerShadowAlignment(mv);
+    if (typeof window !== "undefined") {
+      try { window.dispatchEvent(new Event("resize")); } catch {}
+    }
+    if (mv.loaded) {
+      if (typeof mv.updateFraming === "function") mv.updateFraming();
+      if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+    }
+  };
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(runSync);
+  } else {
+    runSync();
+  }
+}
+
+function attachModelViewerResizeObserver(mv) {
+  if (!mv || mv.dataset.resizeObserved || typeof ResizeObserver === "undefined") return;
+  mv.dataset.resizeObserved = "1";
+  let lastW = 0;
+  let lastH = 0;
+  let rafHandle = 0;
+  const ro = new ResizeObserver((entries) => {
+    const rect = entries?.[0]?.contentRect;
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const w = Math.round(rect.width);
+    const h = Math.round(rect.height);
+    if (Math.abs(w - lastW) < 2 && Math.abs(h - lastH) < 2) return;
+    lastW = w;
+    lastH = h;
+    if (rafHandle && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafHandle);
+    rafHandle = requestAnimationFrame(() => {
+      syncModelViewerViewport(mv);
+    });
+  });
+  ro.observe(mv);
 }
 
 function wakeModelViewer(mv, resolvedSrc, forceAssign = false) {
   if (!mv) return;
   ensureModelViewerShadowAlignment(mv);
+  attachModelViewerResizeObserver(mv);
   const isDefined = typeof customElements !== "undefined" && Boolean(customElements.get("model-viewer"));
   if (isDefined && Object.prototype.hasOwnProperty.call(mv, "src")) {
     try { delete mv.src; } catch {}
@@ -1151,7 +1193,7 @@ async function sendMessage(rawPrompt) {
     const errText = isAr
       ? `حدث خطأ أثناء الاتصال: ${redactApiKey(err.message)}`
       : `Connection error: ${redactApiKey(err.message)}`;
-    updateMessageText(sid, aiMsgId, errText, true);
+    updateMessageText(sid, aiMsgId, errText, true, true);
     playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
   } finally {
     state.isGenerating = false;
@@ -1193,18 +1235,18 @@ function sanitizeErrorSnippet(raw) {
     .slice(0, 140);
 }
 
-function mapUiModelToApiCandidates(modelId, isLiveVoice = false) {
+function mapUiModelToApiCandidates(modelId) {
   switch (modelId) {
     case "gemini-4-hydrogen":
-      return isLiveVoice
-        ? ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
-        : ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
     case "gemini-3.8-flash":
       return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
     case "gemini-3.1-flash-lite":
       return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+    case "gemini-2.5-flash":
+    case "gemini-2.0-flash":
+      return [modelId, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
     default:
-      return modelId ? [modelId, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"] : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
   }
 }
 
@@ -1282,7 +1324,8 @@ async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 30000, pare
         const parsed = JSON.parse(payload);
         const parts = parsed?.candidates?.[0]?.content?.parts || [];
         for (const p of parts) {
-          if (p.text) {
+          if (p?.thought) continue;
+          if (p?.text) {
             accumulated += p.text;
             onChunk(accumulated);
           }
@@ -1300,6 +1343,7 @@ function extractTextFromGenerateJson(data) {
   const parts = data?.candidates?.[0]?.content?.parts || [];
   let text = "";
   for (const p of parts) {
+    if (p?.thought) continue;
     if (p?.text) text += p.text;
   }
   return text.trim();
@@ -1354,15 +1398,31 @@ async function streamGeminiResponse({
 
   const contents = [];
   const historySliceCount = isLiveVoice ? -4 : -6;
-  for (const m of history.slice(historySliceCount)) {
-    if (!m.text) continue;
-    contents.push({
-      role: m.sender === "USER" ? "user" : "model",
-      parts: [{ text: isLiveVoice ? String(m.text).slice(0, 600) : m.text }]
-    });
+  const isErrorLikeHistory = (m) => {
+    if (!m || m.isError) return true;
+    const t = String(m.text || "").trim();
+    if (!t) return true;
+    return /^(حدث خطأ أثناء الاتصال:|Connection error:|تعذر الرد:|Reply failed:|⚡ جارٍ التحضير|🔬 مسح المكتبة)/i.test(t);
+  };
+  for (const m of (history || []).slice(historySliceCount)) {
+    if (isErrorLikeHistory(m)) continue;
+    const role = m.sender === "USER" ? "user" : "model";
+    const textPart = isLiveVoice ? String(m.text).slice(0, 600) : String(m.text);
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === role) {
+      prev.parts.push({ text: textPart });
+    } else {
+      contents.push({ role, parts: [{ text: textPart }] });
+    }
+  }
+  while (contents.length > 0 && contents[0].role !== "user") {
+    contents.shift();
+  }
+  while (contents.length > 0 && contents[contents.length - 1].role === "user") {
+    contents.pop();
   }
 
-  const userParts = [{ text: prompt }];
+  const userParts = [{ text: prompt || (isAr ? "مرحباً" : "Hello") }];
   if (attachedImg && attachedImg.includes(",")) {
     userParts.push({
       inlineData: {
@@ -1386,9 +1446,6 @@ async function streamGeminiResponse({
     temperature: isDeepResearch ? 0.58 : (isLiveVoice ? 0.65 : 0.7),
     maxOutputTokens: isDeepResearch ? 6144 : (isLiveVoice ? 420 : 2560)
   };
-  if (isLiveVoice) {
-    baseGenConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
 
   const modelsToTry = resolveDirectGeminiModels(state.model, isLiveVoice);
   let lastErrorMsg = "";
@@ -1458,6 +1515,10 @@ async function streamGeminiResponse({
         { fatalAuth: true }
       );
     }
+    if (res.status === 400) {
+      lastErrorMsg = rawErr || "HTTP 400 Bad Request";
+      return "retry_model";
+    }
     if (res.status === 404) {
       deadGeminiModels.add(targetModel);
       return "retry_model";
@@ -1510,10 +1571,14 @@ async function streamGeminiResponse({
     if (signal?.aborted) {
       throw new DOMException("Aborted", "AbortError");
     }
+    const genCfg = { ...baseGenConfig };
+    if (isLiveVoice && targetModel.startsWith("gemini-2.5-flash")) {
+      genCfg.thinkingConfig = { thinkingBudget: 0 };
+    }
     const bodyObj = {
       systemInstruction: { parts: [{ text: sysInstruction }] },
       contents,
-      generationConfig: { ...baseGenConfig }
+      generationConfig: genCfg
     };
     const sseEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:streamGenerateContent?alt=sse`;
 
@@ -1715,11 +1780,12 @@ function appendMessageToSession(sid, msg, newTitleIfDefault = null) {
   renderRecentList();
 }
 
-function updateMessageText(sid, msgId, newText, persistNow = true) {
+function updateMessageText(sid, msgId, newText, persistNow = true, markError = false) {
   const arr = state.messagesBySession[sid] || [];
   const target = arr.find((m) => m.id === msgId);
   if (!target) return;
   target.text = newText;
+  if (markError) target.isError = true;
   if (persistNow) {
     saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
   }
@@ -2250,24 +2316,47 @@ function speakText(text, options = {}) {
 // =========================================================================
 async function initFirebaseWebOptional() {
   try {
-    const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+    const [{ initializeApp, getApps }, authMod, fsMod] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
       import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
     ]);
 
-    const oauthApp = initializeApp(OAUTH_FIREBASE_CONFIG);
-    const fsApp = initializeApp(FIREBASE_CONFIG, "ramses-cloud-sync");
+    const existingApps = typeof getApps === "function" ? getApps() : [];
+    const firebaseApp = existingApps.length ? existingApps[0] : initializeApp(FIREBASE_CONFIG);
 
-    const auth = authMod.getAuth(oauthApp);
-    const db = fsMod.getFirestore(fsApp, FIRESTORE_DB_ID);
+    const auth = authMod.getAuth(firebaseApp);
+    const db = fsMod.getFirestore(firebaseApp, FIRESTORE_DB_ID);
     state.firebaseHandles = { auth, authMod, db, fsMod };
+
+    authMod.getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          const isAr = state.lang === "ar";
+          showDynamicIsland(
+            "☁️ Cloud Sync",
+            isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
+          );
+        }
+      })
+      .catch((err) => {
+        if (err?.code && err.code !== "auth/null-user") {
+          console.warn("Firebase redirect result warning:", err.code, err.message);
+        }
+      });
 
     authMod.onAuthStateChanged(auth, async (user) => {
       state.firebaseUser = user || null;
       renderAuthStatus();
+      renderWebWidgetsHub();
       if (user) {
+        await upsertUserProfileToFirebase(user);
         await pullFirestoreSessions(user.uid);
+        for (const s of state.sessions.slice(0, 6)) {
+          if ((state.messagesBySession[s.id] || []).length > 0) {
+            await persistSessionSnapshotToFirebase(s.id);
+          }
+        }
       }
     });
     renderAuthStatus();
@@ -2361,11 +2450,12 @@ async function signInWithGoogleWeb() {
     );
     return;
   }
+  const { auth, authMod } = state.firebaseHandles;
+  const provider = new authMod.GoogleAuthProvider();
+  provider.addScope("email");
+  provider.addScope("profile");
+  provider.setCustomParameters({ prompt: "select_account" });
   try {
-    const { auth, authMod } = state.firebaseHandles;
-    const provider = new authMod.GoogleAuthProvider();
-    provider.addScope("email");
-    provider.addScope("profile");
     await authMod.signInWithPopup(auth, provider);
     renderAuthStatus();
     renderWebWidgetsHub();
@@ -2376,6 +2466,25 @@ async function signInWithGoogleWeb() {
   } catch (e) {
     const code = e?.code || "";
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+      return;
+    }
+    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+      try {
+        await authMod.signInWithRedirect(auth, provider);
+        return;
+      } catch (redirErr) {
+        showDynamicIsland("⚠️ Cloud Sync", redactApiKey(redirErr?.message || "Google redirect sign-in failed"));
+        return;
+      }
+    }
+    if (code === "auth/unauthorized-domain") {
+      const host = typeof window !== "undefined" ? window.location.hostname : "current domain";
+      showDynamicIsland(
+        "⚠️ Cloud Sync",
+        isAr
+          ? `النطاق (${host}) غير مضاف في Authorized Domains بمشروع Firebase (${FIREBASE_CONFIG.projectId}).`
+          : `Domain (${host}) is not in Firebase Authorized Domains (${FIREBASE_CONFIG.projectId}).`
+      );
       return;
     }
     showDynamicIsland("⚠️ Cloud Sync", redactApiKey(e?.message || "Google sign-in failed"));
@@ -2391,6 +2500,50 @@ async function signOutWeb() {
   renderWebWidgetsHub();
 }
 
+function safeRuleTimestamp(fsMod, rawMs) {
+  const safeMs = Math.min(Number(rawMs || Date.now()), Date.now() - 500);
+  return fsMod.Timestamp.fromMillis(Math.max(1000, safeMs));
+}
+
+function readRuleTimestampMs(val, fallbackMs = Date.now()) {
+  if (val && typeof val.toMillis === "function") return val.toMillis();
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  return fallbackMs;
+}
+
+function toValidFirestoreId(rawId, fallbackPrefix = "id") {
+  const cleaned = String(rawId || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+  return cleaned || uid(fallbackPrefix);
+}
+
+async function upsertUserProfileToFirebase(user) {
+  if (!user || !state.firebaseHandles?.db || !state.firebaseHandles?.fsMod) return;
+  try {
+    const { db, fsMod } = state.firebaseHandles;
+    const userRef = fsMod.doc(db, "users", user.uid);
+    const nowTs = safeRuleTimestamp(fsMod, Date.now());
+    const displayName = String(user.displayName || user.email || "Ask Ramses User").slice(0, 100);
+    const snap = await fsMod.getDoc(userRef);
+    const payload = {
+      uid: user.uid,
+      displayName,
+      lastActiveAt: nowTs
+    };
+    if (user.email) payload.email = String(user.email).slice(0, 254);
+    if (user.photoURL) payload.photoUrl = String(user.photoURL).slice(0, 1024);
+    if (snap.exists()) {
+      const existingData = snap.data() || {};
+      if (existingData.createdAt) payload.createdAt = existingData.createdAt;
+      await fsMod.setDoc(userRef, payload, { merge: true });
+    } else {
+      payload.createdAt = nowTs;
+      await fsMod.setDoc(userRef, payload);
+    }
+  } catch (err) {
+    console.warn("Firestore profile upsert warning:", err);
+  }
+}
+
 async function persistSessionSnapshotToFirebase(sid) {
   if (!state.firebaseUser || !state.firebaseHandles) return;
   try {
@@ -2398,29 +2551,56 @@ async function persistSessionSnapshotToFirebase(sid) {
     const uid = state.firebaseUser.uid;
     const sess = state.sessions.find((s) => s.id === sid);
     if (!sess) return;
-    await fsMod.setDoc(fsMod.doc(db, "users", uid, "chat_sessions", sid), {
-      title: sess.title,
-      updatedAt: sess.updatedAt,
-      createdAt: sess.createdAt,
-      isPinned: Boolean(sess.isPinned)
-    }, { merge: true });
+    const safeSid = toValidFirestoreId(sid, "sess");
+    const sessRef = fsMod.doc(db, "users", uid, "sessions", safeSid);
+    const existingSessSnap = await fsMod.getDoc(sessRef);
+    const safeTitle = String(sess.title || "Ask Ramses Chat").trim().slice(0, 200) || "Ask Ramses Chat";
+    const updatedTs = safeRuleTimestamp(fsMod, sess.updatedAt || Date.now());
+
+    if (existingSessSnap.exists()) {
+      await fsMod.updateDoc(sessRef, {
+        title: safeTitle,
+        updatedAt: updatedTs,
+        isPinned: Boolean(sess.isPinned)
+      });
+    } else {
+      await fsMod.setDoc(sessRef, {
+        id: safeSid,
+        userId: uid,
+        title: safeTitle,
+        isPinned: Boolean(sess.isPinned),
+        createdAt: safeRuleTimestamp(fsMod, sess.createdAt || Date.now()),
+        updatedAt: updatedTs
+      });
+    }
+
     const msgs = state.messagesBySession[sid] || [];
-    for (const m of msgs.slice(-4)) {
-      await fsMod.setDoc(fsMod.doc(db, "users", uid, "chat_sessions", sid, "messages", m.id), {
+    for (const m of msgs.slice(-6)) {
+      const safeMid = toValidFirestoreId(m.id, "msg");
+      const msgRef = fsMod.doc(db, "users", uid, "sessions", safeSid, "messages", safeMid);
+      const msgText = String(m.text || "").slice(0, 20000);
+      const msgTs = safeRuleTimestamp(fsMod, m.timestamp || Date.now());
+      await fsMod.setDoc(msgRef, {
+        id: safeMid,
+        sessionId: safeSid,
+        userId: uid,
         sender: m.sender === "USER" ? "USER" : "RAMSES",
-        text: m.text || "",
-        timestamp: m.timestamp || Date.now(),
-        responderPersona: m.persona || "RAMSES"
+        text: msgText,
+        timestamp: msgTs,
+        isVoiceResponse: Boolean(m.isVoiceResponse),
+        isError: Boolean(m.isError)
       }, { merge: true });
     }
-  } catch {}
+  } catch (err) {
+    console.warn("Firestore session sync warning:", err);
+  }
 }
 
 async function pullFirestoreSessions(uid) {
   if (!state.firebaseHandles) return;
   try {
     const { db, fsMod } = state.firebaseHandles;
-    const snap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "chat_sessions"));
+    const snap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "sessions"));
     let mergedCount = 0;
     for (const d of snap.docs) {
       if (!state.sessions.some((s) => s.id === d.id)) {
@@ -2428,19 +2608,20 @@ async function pullFirestoreSessions(uid) {
         state.sessions.push({
           id: d.id,
           title: data.title || "Cloud Chat",
-          createdAt: Number(data.createdAt || Date.now()),
-          updatedAt: Number(data.updatedAt || Date.now()),
+          createdAt: readRuleTimestampMs(data.createdAt, Date.now()),
+          updatedAt: readRuleTimestampMs(data.updatedAt, Date.now()),
           isPinned: Boolean(data.isPinned)
         });
-        const msgsSnap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "chat_sessions", d.id, "messages"));
+        const msgsSnap = await fsMod.getDocs(fsMod.collection(db, "users", uid, "sessions", d.id, "messages"));
         state.messagesBySession[d.id] = msgsSnap.docs.map((m) => {
           const md = m.data();
           return {
             id: m.id,
             sender: md.sender === "USER" ? "USER" : "AI",
             text: md.text || "",
-            timestamp: Number(md.timestamp || 0),
-            persona: md.responderPersona || "RAMSES"
+            timestamp: readRuleTimestampMs(md.timestamp, 0),
+            persona: md.sender === "USER" ? undefined : "RAMSES",
+            isError: Boolean(md.isError)
           };
         }).sort((a, b) => a.timestamp - b.timestamp);
         mergedCount++;
@@ -2450,8 +2631,11 @@ async function pullFirestoreSessions(uid) {
       saveJson(STORAGE_KEYS.SESSIONS, state.sessions);
       saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
       renderRecentList();
+      renderMessages();
     }
-  } catch {}
+  } catch (err) {
+    console.warn("Firestore pull warning:", err);
+  }
 }
 
 // =========================================================================
@@ -2459,26 +2643,21 @@ async function pullFirestoreSessions(uid) {
 // =========================================================================
 function syncModelViewerStageHost() {
   const mv = document.getElementById("ramsesModelViewer");
-  const desktopHost = document.getElementById("glb-canvas-container");
-  const desktopOrb = document.getElementById("desktopGeminiOrb");
+  const geminiWrap = document.getElementById("geminiHeroWrap");
   if (!mv) return;
 
   const isRamses = state.gem === "RAMSES";
   mv.classList.toggle("hidden", !isRamses);
-  if (desktopOrb) desktopOrb.classList.toggle("hidden", isRamses);
+  if (geminiWrap) geminiWrap.classList.toggle("hidden", isRamses);
 
-  if (desktopHost && mv.parentElement !== desktopHost) {
-    desktopHost.prepend(mv);
-  }
   enforceLockedNoZoomNoAutoRotate(mv, false);
   ensureModelViewerShadowAlignment(mv);
+  attachModelViewerResizeObserver(mv);
   if (!mv.getAttribute("src") && !__cachedGlbPromise) {
     setupModelViewerStage();
   } else if (isRamses) {
-    requestAnimationFrame(() => {
-      if (typeof mv.updateFraming === "function") mv.updateFraming();
-      resumeModelViewerAnimation(mv, false);
-    });
+    syncModelViewerViewport(mv);
+    resumeModelViewerAnimation(mv, false);
   }
 }
 
@@ -2497,15 +2676,35 @@ function applyThemeAndLanguage() {
     const key = el.getAttribute("data-i18n");
     if (dict[key]) el.textContent = dict[key];
   });
+
+  const chatInp = document.getElementById("chatInput");
+  if (chatInp) chatInp.placeholder = dict.inputPlaceholder;
   const desktopInp = document.getElementById("desktopMessageInput");
   if (desktopInp) desktopInp.placeholder = dict.inputPlaceholder;
+
+  document.getElementById("gemRamsesBtn")?.classList.toggle("active", state.gem === "RAMSES");
+  document.getElementById("gemGeminiBtn")?.classList.toggle("active", state.gem !== "RAMSES");
+  document.getElementById("voiceMaleBtn")?.classList.toggle("active", state.voiceGender !== "FEMALE");
+  document.getElementById("voiceFemaleBtn")?.classList.toggle("active", state.voiceGender === "FEMALE");
+
+  const setChecked = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.checked = Boolean(val);
+  };
+  setChecked("themeToggleInput", state.theme === "light");
+  setChecked("webSearchToggle", state.webSearch);
+  setChecked("autoSpeakToggle", state.autoSpeak);
+  setChecked("notifToggleInput", state.notifEnabled);
+  setChecked("dailyWisdomToggleInput", state.dailyWisdom);
+  setChecked("stage3DToggleInput", !document.body.classList.contains("hero-collapsed"));
 
   const deskStageStatus = document.getElementById("desktopStageStatusText");
   if (deskStageStatus) {
     deskStageStatus.textContent = state.gem === "RAMSES" ? "GLB STAGE READY" : "GEMINI BLUE READY";
   }
 
-  const railPersonaIcon = document.querySelector("#ccRailPersonaBtn .widget-icon");
+  const railPersonaIcon = document.querySelector("#ccRailPersonaBtn .widget-icon")
+    || document.querySelector('[data-rail-action="persona"]');
   if (railPersonaIcon) {
     railPersonaIcon.textContent = state.gem === "RAMSES" ? "👑" : "✦";
   }
@@ -3471,6 +3670,9 @@ function bindUI() {
 
   document.getElementById("stage3DToggleInput")?.addEventListener("change", (e) => {
     document.body.classList.toggle("hero-collapsed", !e.target.checked);
+    if (e.target.checked) {
+      setTimeout(() => syncModelViewerViewport(document.getElementById("ramsesModelViewer")), 60);
+    }
   });
   document.getElementById("themeToggleInput")?.addEventListener("change", (e) => {
     state.theme = e.target.checked ? "light" : "dark";
@@ -4236,7 +4438,7 @@ function bindUI() {
       const errMsg = isAr ? `تعذر الرد: ${errDetail}` : `Reply failed: ${errDetail}`;
       lastLiveSpokenReply = errMsg;
       if (transcriptEl) transcriptEl.textContent = errMsg;
-      updateMessageText(sid, aiMsgId, errMsg, true);
+      updateMessageText(sid, aiMsgId, errMsg, true, true);
       setLiveOrbState(liveCallActive && !isLiveMicMuted ? "listening" : "idle");
       if (statusEl) statusEl.textContent = isAr ? "تعذر الرد — يمكنك المحاولة مجدداً" : "Failed — try again";
       if (!isLiveSpeakerMuted && !isLiveSpeechPaused && liveCallActive) {
@@ -4512,16 +4714,17 @@ function bindUI() {
       const applyLiveSrc = (resolved) => {
         enforceLockedNoZoomNoAutoRotate(liveMv, true);
         if (resolved) wakeModelViewer(liveMv, resolved);
-        requestAnimationFrame(() => {
+        const reframeLive = () => {
           enforceLockedNoZoomNoAutoRotate(liveMv, true);
-          ensureModelViewerShadowAlignment(liveMv);
+          syncModelViewerViewport(liveMv);
           if (liveMv.loaded) {
             if (typeof liveMv.dismissPoster === "function") liveMv.dismissPoster();
-            if (typeof liveMv.updateFraming === "function") liveMv.updateFraming();
-            if (typeof liveMv.jumpCameraToGoal === "function") liveMv.jumpCameraToGoal();
             playRamsesAnimation(["Idle_Normal", "Idle", "Listen_Attentive"], { loop: true, targetIds: ["liveRamsesModelViewer"] });
           }
-        });
+        };
+        requestAnimationFrame(reframeLive);
+        setTimeout(reframeLive, 90);
+        setTimeout(reframeLive, 280);
       };
       const syncLive = resolveModelUrl(SOLE_RAMSES_MODEL_PATH);
       applyLiveSrc(syncLive);
@@ -4749,8 +4952,12 @@ function bindUI() {
       if (!dragging) return;
       const nextH = Math.max(150, Math.min(window.innerHeight * 0.56, startH + (e.clientY - startY)));
       document.documentElement.style.setProperty("--hero-height", `${Math.round(nextH)}px`);
+      syncModelViewerViewport(document.getElementById("ramsesModelViewer"));
     });
-    handle.addEventListener("pointerup", () => { dragging = false; });
+    handle.addEventListener("pointerup", () => {
+      dragging = false;
+      syncModelViewerViewport(document.getElementById("ramsesModelViewer"));
+    });
   }
 
   // Resizable Desktop Horizontal Split Divider (if present)
@@ -4771,8 +4978,12 @@ function bindUI() {
       const parentW = hero.parentElement?.getBoundingClientRect().width || window.innerWidth;
       const nextPct = Math.max(24, Math.min(54, ((startW + delta) / parentW) * 100));
       document.documentElement.style.setProperty("--hero-desktop-width", `${nextPct.toFixed(1)}%`);
+      syncModelViewerViewport(document.getElementById("ramsesModelViewer"));
     });
-    deskDiv.addEventListener("pointerup", () => { deskDrag = false; });
+    deskDiv.addEventListener("pointerup", () => {
+      deskDrag = false;
+      syncModelViewerViewport(document.getElementById("ramsesModelViewer"));
+    });
   }
 
   // Enhanced PWA Install Flow + iOS Add-to-Home-Screen Support & Shortcut Routing

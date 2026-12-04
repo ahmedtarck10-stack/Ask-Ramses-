@@ -286,6 +286,13 @@ fun SafeFilamentScene(
                         shared.environmentLoader
                     ).apply {
                         runCatching { lifecycle = lifecycleOwner.lifecycle }
+                        if (useMediaOverlayZOrder) {
+                            runCatching {
+                                setZOrderOnTop(false)
+                                setZOrderMediaOverlay(true)
+                                holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+                            }
+                        }
                         cameraManipulator = null
                         onTouchEvent = { _, _ -> false }
                         runCatching { skybox = shared.getOrCreateSkybox(environmentTheme) }

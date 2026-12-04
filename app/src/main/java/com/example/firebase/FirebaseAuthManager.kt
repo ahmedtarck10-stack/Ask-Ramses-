@@ -10,10 +10,12 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.google.android.gms.auth.GoogleAuthUtil
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.example.R
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -88,40 +90,84 @@ class FirebaseAuthManager(private val context: Context) {
         _oauthAccessToken.value = token?.trim()?.takeIf { it.isNotBlank() }
     }
 
+    private fun resolveWebClientId(activity: Activity): String {
+        val direct = runCatching { activity.getString(R.string.default_web_client_id) }
+            .getOrNull()
+            ?.trim()
+            .orEmpty()
+        if (direct.isNotBlank()) return direct
+
+        val webClientIdResId = activity.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            activity.packageName
+        )
+        if (webClientIdResId != 0) {
+            val resolved = runCatching { activity.getString(webClientIdResId) }
+                .getOrNull()
+                ?.trim()
+                .orEmpty()
+            if (resolved.isNotBlank()) return resolved
+        }
+        return ""
+    }
+
     suspend fun signInWithGoogle(activity: Activity): Result<FirebaseUser> {
         return try {
-            val credentialManager = CredentialManager.create(activity)
-            val webClientIdResId = activity.resources.getIdentifier(
-                "default_web_client_id",
-                "string",
-                activity.packageName
-            )
-            val webClientId = if (webClientIdResId != 0) {
-                activity.getString(webClientIdResId)
-            } else {
-                ""
+            val playStatus = runCatching {
+                GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity)
+            }.getOrDefault(ConnectionResult.SUCCESS)
+            if (playStatus != ConnectionResult.SUCCESS &&
+                playStatus != ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED
+            ) {
+                val errStr = GoogleApiAvailability.getInstance().getErrorString(playStatus)
+                throw IllegalStateException("Google Play Services unavailable ($errStr)")
             }
+
+            val firebaseAuth = auth ?: throw IllegalStateException(
+                "Firebase is not configured in this APK build (missing google-services.json)."
+            )
+
+            val webClientId = resolveWebClientId(activity)
             if (webClientId.isBlank()) {
                 throw IllegalStateException(
                     "Missing Firebase Web Client ID (default_web_client_id). Verify app/google-services.json."
                 )
             }
 
-            val googleOption = GetSignInWithGoogleOption.Builder(webClientId)
+            val credentialManager = CredentialManager.create(activity)
+
+            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
+                .build()
+            val primaryRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(signInWithGoogleOption)
                 .build()
 
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleOption)
-                .build()
+            val result = try {
+                credentialManager.getCredential(activity, primaryRequest)
+            } catch (cancel: GetCredentialCancellationException) {
+                throw cancel
+            } catch (primaryErr: GetCredentialException) {
+                Log.w(
+                    TAG,
+                    "GetSignInWithGoogleOption failed (${primaryErr.javaClass.simpleName}: ${primaryErr.message}); trying GetGoogleIdOption fallback"
+                )
+                val googleIdOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleIdOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackRequest)
+            }
 
-            val result = credentialManager.getCredential(activity, request)
             val credential = result.credential
             if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 throw IllegalStateException("Unexpected credential type: ${credential.type}")
             }
-            val firebaseAuth = auth ?: throw IllegalStateException(
-                "Firebase is not configured in this APK build (missing google-services.json)."
-            )
+
             val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
             val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
             val authResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
@@ -130,6 +176,9 @@ class FirebaseAuthManager(private val context: Context) {
             Result.success(user)
         } catch (e: GetCredentialCancellationException) {
             Log.w(TAG, "Sign in cancelled by user: ${e.message}", e)
+            Result.failure(e)
+        } catch (e: NoCredentialException) {
+            Log.e(TAG, "NoCredentialException during Google sign in", e)
             Result.failure(e)
         } catch (e: Exception) {
             Log.e(TAG, "Sign in failed with exception", e)

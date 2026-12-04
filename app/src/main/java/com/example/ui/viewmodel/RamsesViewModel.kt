@@ -2449,10 +2449,39 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 _isLoading.value = false
                 val ex = result.exceptionOrNull()
-                val msg = if (ex is GetCredentialCancellationException) {
-                    if (_appLanguage.value == AppLanguage.ARABIC) "تم إلغاء تسجيل الدخول" else "Sign-in cancelled"
-                } else {
-                    ex?.localizedMessage ?: "Failed to sign in"
+                val rawMsg = ex?.localizedMessage ?: ex?.message.orEmpty()
+                val lower = rawMsg.lowercase()
+                val isAr = _appLanguage.value == AppLanguage.ARABIC
+                val msg = when {
+                    ex is GetCredentialCancellationException || lower.contains("cancel") -> {
+                        if (isAr) "تم إلغاء تسجيل الدخول" else "Sign-in cancelled"
+                    }
+                    ex is androidx.credentials.exceptions.NoCredentialException || lower.contains("no credentials") -> {
+                        if (isAr) {
+                            "تعذر العثور على حساب Google جاهز أو أن بصمة SHA-1 لهذا الإصدار غير مسجلة في Firebase Console."
+                        } else {
+                            "No eligible Google account found, or this APK's SHA-1 fingerprint is not registered in Firebase Console."
+                        }
+                    }
+                    lower.contains("developer_error") || lower.contains("whitelisted") || lower.contains("10:") || lower.contains("sha") || lower.contains("client_id") -> {
+                        if (isAr) {
+                            "بصمة توقيع التطبيق (SHA-1) غير مطابقة لإعدادات Firebase Auth؛ أضف بصمة SHA-1 في Firebase Console."
+                        } else {
+                            "App signing SHA-1 mismatch in Firebase Console; please add this APK's SHA-1 fingerprint."
+                        }
+                    }
+                    lower.contains("play services") || lower.contains("provider") -> {
+                        if (isAr) {
+                            "خدمات Google Play غير محدثة أو غير متاحة على الجهاز: $rawMsg"
+                        } else {
+                            "Google Play Services unavailable or needs update: $rawMsg"
+                        }
+                    }
+                    lower.contains("network") || lower.contains("timeout") -> {
+                        if (isAr) "تعذر الاتصال بالإنترنت أثناء تسجيل الدخول عبر Google" else "Network error during Google Sign-In"
+                    }
+                    rawMsg.isNotBlank() -> rawMsg
+                    else -> if (isAr) "فشل تسجيل الدخول عبر Google" else "Failed to sign in with Google"
                 }
                 onComplete(false, msg)
             }

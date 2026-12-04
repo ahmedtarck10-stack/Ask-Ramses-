@@ -387,14 +387,42 @@ Provide direct, accurate code, Blender steps, or technical explanations with zer
             }
         }
 
+        fun resolveApiEndpointModel(model: String): String {
+            return when (model.trim()) {
+                "gemini-4-hydrogen",
+                "gemini-3.8-flash",
+                "gemini-3-flash-preview",
+                "gemini-2.5-flash" -> "gemini-2.5-flash"
+                "gemini-3.5-flash-lite",
+                "gemini-3.1-flash-lite",
+                "gemini-3.1-flash-lite-preview",
+                "gemini-2.5-flash-lite" -> "gemini-2.5-flash-lite"
+                else -> if (model.contains("lite", ignoreCase = true)) {
+                    "gemini-2.5-flash-lite"
+                } else {
+                    "gemini-2.5-flash"
+                }
+            }
+        }
+
+        private fun needsLiveWebSearch(prompt: String): Boolean {
+            val lower = prompt.lowercase()
+            return listOf(
+                "اليوم", "الان", "الآن", "طقس", "حرارة", "اخبار", "أخبار", "سعر", "اسعار", "أسعار",
+                "دولار", "ذهب", "نتيجة", "مباراة", "موعد", "ابحث", "بحث", "رابط", "موقع",
+                "2025", "2026", "2027", "today", "now", "weather", "news", "latest", "current",
+                "price", "score", "match", "search", "web", "http", "who won", "schedule"
+            ).any { lower.contains(it) }
+        }
+
         private fun buildRestCandidateOrder(isVoiceCall: Boolean): List<String> {
             val verified = verifiedWorkingRestModel.takeIf { it.isNotBlank() }
             val raw = if (isVoiceCall) {
                 listOfNotNull(verified) + LIVE_FAST_FALLBACK_MODELS + listOf(preferredModel) + CANDIDATE_MODELS
             } else {
-                listOfNotNull(verified) + listOf(preferredModel) + CANDIDATE_MODELS + LIVE_FAST_FALLBACK_MODELS
+                listOfNotNull(verified) + listOf(preferredModel) + LIVE_FAST_FALLBACK_MODELS + CANDIDATE_MODELS
             }
-            val resolved = raw.map { resolveActiveModelName(it) }.distinct()
+            val resolved = raw.map { resolveApiEndpointModel(it) }.distinct()
             val alive = resolved.filterNot { deadRestModels.contains(it) }
             return if (alive.isNotEmpty()) alive else LIVE_FAST_FALLBACK_MODELS
         }
@@ -1067,13 +1095,15 @@ Fifteen years later, King Hattusili III and I ratified the **Egyptian–Hittite 
             val skipSearchForSimpleTurn = EverydayKnowledgeHelper.isGreetingOrSmallTalkQuery(prompt) ||
                 EverydayKnowledgeHelper.isDateTimeQuery(prompt)
             var trySearch = !skipSearchForSimpleTurn &&
-                (effectiveSearchGrounding || EverydayKnowledgeHelper.isWeatherQuery(prompt)) && !isVoiceCall
+                !isVoiceCall &&
+                (isDeepResearch || EverydayKnowledgeHelper.isWeatherQuery(prompt) ||
+                    (effectiveSearchGrounding && needsLiveWebSearch(prompt)))
             var useThinkingZero = !isDeepResearch
             var allowDeepThinkingBudget = isDeepResearch
 
             val modelsToTry = buildRestCandidateOrder(isVoiceCall)
             modelLoop@ for (modelName in modelsToTry) {
-                val targetModel = resolveActiveModelName(modelName)
+                val targetModel = resolveApiEndpointModel(modelName)
                 var attemptForModel = 0
                 while (attemptForModel < 2) {
                     attemptForModel++

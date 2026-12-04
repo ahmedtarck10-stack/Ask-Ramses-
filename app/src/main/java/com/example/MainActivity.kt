@@ -682,6 +682,8 @@ fun RamsesApp(
                 .fillMaxSize()
                 .background(
                     when {
+                        isGeminiLiveActive -> Color.Transparent
+                        is3DViewMode && !isGeminiBlueMode -> Color.Transparent
                         isGeminiBlueMode && isLightMode -> GeminiLightCanvas
                         isGeminiBlueMode -> GeminiDeepMidnight
                         isLightMode -> Color(0xFFF4F4F6)
@@ -689,8 +691,9 @@ fun RamsesApp(
                     }
                 )
         ) {
-            ModalNavigationDrawer(
-                drawerState = drawerState,
+            if (!isGeminiLiveActive) {
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
                 drawerContent = {
                     SideMenuDrawer(
                         userProfile = userProfile,
@@ -1556,6 +1559,7 @@ fun RamsesApp(
                 }
             }
                 }
+            }
             }
 
             // Full-Screen 3D Ancient Egyptian Relics Gallery Overlay (SceneView) - Above Drawer & Scaffold
