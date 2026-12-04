@@ -52,7 +52,11 @@ class FirebaseCloudStorageGateway : CloudStorageGateway {
         onProgress: (Float) -> Unit
     ): String {
         val cleanBucket = bucketName.removePrefix("gs://").trimEnd('/')
-        val storage = FirebaseStorage.getInstance("gs://$cleanBucket")
+        val storage = runCatching {
+            FirebaseStorage.getInstance("gs://$cleanBucket")
+        }.getOrElse { err ->
+            throw IllegalStateException("Firebase Storage unavailable in offline passthrough build: ${err.message}", err)
+        }
         val targetRef = storage.reference.child(storagePath.trimStart('/'))
 
         val metadataBuilder = StorageMetadata.Builder()

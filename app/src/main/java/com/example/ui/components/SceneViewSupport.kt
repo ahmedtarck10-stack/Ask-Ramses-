@@ -266,7 +266,8 @@ fun SafeFilamentScene(
     childNodes: List<Node>,
     pureBlackBackground: Boolean = false,
     environmentTheme: SceneEnvironmentTheme = SceneEnvironmentTheme.MIDNIGHT_OBSIDIAN,
-    useMediaOverlayZOrder: Boolean = false
+    useMediaOverlayZOrder: Boolean = false,
+    onSceneFailed: (() -> Unit)? = null
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     AndroidView(
@@ -311,6 +312,8 @@ fun SafeFilamentScene(
                     )
                 } catch (t: Throwable) {
                     Log.e(TAG, "SceneView surface creation failed safely: ${t.message}")
+                    cachedFilamentSupport = false
+                    onSceneFailed?.invoke()
                 }
             }
         },

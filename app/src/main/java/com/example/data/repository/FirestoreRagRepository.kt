@@ -43,7 +43,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 class FirestoreRagRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
     private val appContext: Context? = null,
     private val authProvider: () -> String? = {
         runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
@@ -65,12 +65,24 @@ class FirestoreRagRepository(
         private const val TAG = "FirestoreRagRepo"
         const val SEED_ASSET_PATH = "rag/ramses_5books_rag.pack"
 
-        private fun resolveDefaultFirestore(context: Context): FirebaseFirestore {
-            val appCtx = context.applicationContext ?: context
-            com.example.firebase.ensureFirebaseInitialized(appCtx)
-            return FirebaseFirestore.getInstance(
-                appCtx.getString(R.string.firestore_database_id)
-            )
+        private fun resolveDefaultFirestore(context: Context): FirebaseFirestore? {
+            return try {
+                val appCtx = context.applicationContext ?: context
+                if (!com.example.firebase.ensureFirebaseInitialized(appCtx)) {
+                    Log.w(TAG, "FirebaseApp unavailable; FirestoreRagRepository using local bundled/calibrated RAG only.")
+                    return null
+                }
+                val dbIdRes = appCtx.resources.getIdentifier("firestore_database_id", "string", appCtx.packageName)
+                val dbId = if (dbIdRes != 0) appCtx.getString(dbIdRes).trim() else ""
+                if (dbId.isNotBlank()) {
+                    FirebaseFirestore.getInstance(dbId)
+                } else {
+                    FirebaseFirestore.getInstance()
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Cloud Firestore unavailable (${t.message}); falling back to offline RAG corpus.")
+                null
+            }
         }
 
         private const val MAX_FOLDER_BATCH_OPS = 15
@@ -625,11 +637,13 @@ class FirestoreRagRepository(
      * Real-time stream of shared Cloud Firebase books (`/rag_books` where `isShared == true`).
      * Call ONLY when authenticated.
      */
-    fun observeSharedBooks(): Flow<List<CloudRagBook>> =
-        db.collection("rag_books")
+    fun observeSharedBooks(): Flow<List<CloudRagBook>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("rag_books")
             .whereEqualTo("isShared", true)
             .snapshots()
             .map { snapshot -> snapshot.documents.map { CloudRagBook.fromSnapshot(it) } }
+    }
 
     /**
      * Real-time stream of book-scoped shared small folders (`/rag_folders` where `isShared == true`
@@ -637,8 +651,9 @@ class FirestoreRagRepository(
      * Aligned with `canReadRagFolder()` security rules (`<= 8` `get()` lookups per slice).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeSharedFolders(): Flow<List<CloudRagFolder>> =
-        observeSharedBooks().flatMapLatest { sharedBooks ->
+    fun observeSharedFolders(): Flow<List<CloudRagFolder>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return observeSharedBooks().flatMapLatest { sharedBooks ->
             val sharedBookIds = sharedBooks
                 .filter { it.isShared }
                 .map { it.bookId }
@@ -648,7 +663,7 @@ class FirestoreRagRepository(
                 flowOf(emptyList())
             } else {
                 val sliceFlows = sharedBookIds.chunked(MAX_BOOK_IN_QUERY_SIZE).map { slice ->
-                    db.collection("rag_folders")
+                    firestore.collection("rag_folders")
                         .whereEqualTo("isShared", true)
                         .whereIn("bookId", slice)
                         .snapshots()
@@ -669,14 +684,16 @@ class FirestoreRagRepository(
                 }
             }
         }
+    }
 
     /**
      * Real-time stream of all Cloud RAG books accessible to the current user (owned private + shared).
      */
     fun observeAccessibleBooks(): Flow<List<CloudRagBook>> {
+        val firestore = db ?: return flowOf(emptyList())
         val uid = authProvider()
         if (uid.isNullOrBlank()) return observeSharedBooks()
-        val ownedFlow = db.collection("rag_books")
+        val ownedFlow = firestore.collection("rag_books")
             .whereEqualTo("ownerId", uid)
             .snapshots()
             .map { snapshot -> snapshot.documents.map { CloudRagBook.fromSnapshot(it) } }
@@ -689,9 +706,10 @@ class FirestoreRagRepository(
      * Real-time stream of all Cloud RAG folders accessible to the current user (owned private + shared).
      */
     fun observeAccessibleFolders(): Flow<List<CloudRagFolder>> {
+        val firestore = db ?: return flowOf(emptyList())
         val uid = authProvider()
         if (uid.isNullOrBlank()) return observeSharedFolders()
-        val ownedFlow = db.collection("rag_folders")
+        val ownedFlow = firestore.collection("rag_folders")
             .whereEqualTo("ownerId", uid)
             .snapshots()
             .map { snapshot -> snapshot.documents.map { CloudRagFolder.fromSnapshot(it) } }
@@ -717,9 +735,10 @@ class FirestoreRagRepository(
     }
 
     suspend fun getSharedBooks(forceServer: Boolean = false): Result<List<CloudRagBook>> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
         return try {
             val sharedSnap = getWithOptionalServer(
-                db.collection("rag_books").whereEqualTo("isShared", true),
+                firestore.collection("rag_books").whereEqualTo("isShared", true),
                 forceServer
             )
             val sharedList = sharedSnap.documents.map { CloudRagBook.fromSnapshot(it) }
@@ -727,7 +746,7 @@ class FirestoreRagRepository(
             val ownedList = if (!uid.isNullOrBlank()) {
                 try {
                     getWithOptionalServer(
-                        db.collection("rag_books").whereEqualTo("ownerId", uid),
+                        firestore.collection("rag_books").whereEqualTo("ownerId", uid),
                         forceServer
                     ).documents.map { CloudRagBook.fromSnapshot(it) }
                 } catch (_: Exception) {
@@ -746,13 +765,14 @@ class FirestoreRagRepository(
     }
 
     suspend fun getSharedFolders(forceServer: Boolean = false): Result<List<CloudRagFolder>> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
         return try {
             val accessibleBooks = getSharedBooks(forceServer = forceServer).getOrThrow()
             val uid = authProvider()
             val ownedList = if (!uid.isNullOrBlank()) {
                 try {
                     getWithOptionalServer(
-                        db.collection("rag_folders").whereEqualTo("ownerId", uid),
+                        firestore.collection("rag_folders").whereEqualTo("ownerId", uid),
                         forceServer
                     ).documents.map { CloudRagFolder.fromSnapshot(it) }
                 } catch (_: Exception) {
@@ -772,7 +792,7 @@ class FirestoreRagRepository(
             for (slice in otherSharedBookIds.chunked(MAX_BOOK_IN_QUERY_SIZE)) {
                 try {
                     val snap = getWithOptionalServer(
-                        db.collection("rag_folders")
+                        firestore.collection("rag_folders")
                             .whereEqualTo("isShared", true)
                             .whereIn("bookId", slice),
                         forceServer
@@ -783,7 +803,7 @@ class FirestoreRagRepository(
                         for (bid in slice) {
                             try {
                                 val singleSnap = getWithOptionalServer(
-                                    db.collection("rag_folders")
+                                    firestore.collection("rag_folders")
                                         .whereEqualTo("isShared", true)
                                         .whereEqualTo("bookId", bid),
                                     forceServer
@@ -809,8 +829,9 @@ class FirestoreRagRepository(
     }
 
     suspend fun getBookById(bookId: String): Result<CloudRagBook?> {
+        val firestore = db ?: return Result.success(null)
         return try {
-            val snap = db.collection("rag_books").document(bookId).get().await()
+            val snap = firestore.collection("rag_books").document(bookId).get().await()
             Result.success(if (snap.exists()) CloudRagBook.fromSnapshot(snap) else null)
         } catch (e: CancellationException) {
             throw e
@@ -821,11 +842,12 @@ class FirestoreRagRepository(
     }
 
     suspend fun getChunksForFolder(folderId: String): Result<List<CloudRagChunk>> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
         return try {
             val uid = authProvider()
             if (uid.isNullOrBlank()) {
                 // Unauthenticated callers must hit Firestore rules directly and fail with PERMISSION_DENIED
-                val unauthSnap = db.collection("rag_chunks")
+                val unauthSnap = firestore.collection("rag_chunks")
                     .whereEqualTo("isShared", true)
                     .whereEqualTo("folderId", folderId)
                     .get()
@@ -837,7 +859,7 @@ class FirestoreRagRepository(
 
             // 1. Query owner's chunks first (0 rule get() lookups; succeeds for both shared and private owner folders)
             val ownedChunks = try {
-                db.collection("rag_chunks")
+                firestore.collection("rag_chunks")
                     .whereEqualTo("ownerId", uid)
                     .whereEqualTo("folderId", folderId)
                     .get()
@@ -853,7 +875,7 @@ class FirestoreRagRepository(
 
             // 2. Otherwise query shared chunks for non-owned folder (rules enforce parent folder & parent book isShared == true)
             val rawSharedChunks = try {
-                db.collection("rag_chunks")
+                firestore.collection("rag_chunks")
                     .whereEqualTo("isShared", true)
                     .whereEqualTo("folderId", folderId)
                     .get()
@@ -895,10 +917,11 @@ class FirestoreRagRepository(
     private suspend fun commitBatchWithRetry(
         buildBatch: (com.google.firebase.firestore.WriteBatch) -> Unit
     ) {
+        val firestore = db ?: throw IllegalStateException("Cloud Firestore is unavailable in offline build.")
         var lastError: Throwable? = null
         repeat(2) { attempt ->
             try {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 buildBatch(batch)
                 batch.commit().await()
                 return
@@ -919,6 +942,7 @@ class FirestoreRagRepository(
      * in parent-first batches sized within Firestore's 20-getAfter-calls-per-batch rule ceiling.
      */
     suspend fun uploadBookBundle(bundle: SeedRagBookBundle): Result<Unit> = withContext(Dispatchers.IO) {
+        val firestore = db ?: return@withContext Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
         try {
             val uid = requireAuthenticatedUid()
             val normalizedShared = bundle.book.isShared
@@ -940,16 +964,16 @@ class FirestoreRagRepository(
             val folderSlices = folderEntries.chunked(MAX_FOLDER_BATCH_OPS)
             if (folderSlices.isEmpty()) {
                 commitBatchWithRetry { batch ->
-                    batch.set(db.collection("rag_books").document(bundle.book.bookId), bookPayload)
+                    batch.set(firestore.collection("rag_books").document(bundle.book.bookId), bookPayload)
                 }
             } else {
                 for ((idx, slice) in folderSlices.withIndex()) {
                     commitBatchWithRetry { batch ->
                         if (idx == 0) {
-                            batch.set(db.collection("rag_books").document(bundle.book.bookId), bookPayload)
+                            batch.set(firestore.collection("rag_books").document(bundle.book.bookId), bookPayload)
                         }
                         for ((docId, payload) in slice) {
-                            batch.set(db.collection("rag_folders").document(docId), payload)
+                            batch.set(firestore.collection("rag_folders").document(docId), payload)
                         }
                     }
                 }
@@ -959,7 +983,7 @@ class FirestoreRagRepository(
             for (slice in chunkEntries.chunked(MAX_CHUNK_BATCH_OPS)) {
                 commitBatchWithRetry { batch ->
                     for ((docId, payload) in slice) {
-                        batch.set(db.collection("rag_chunks").document(docId), payload)
+                        batch.set(firestore.collection("rag_chunks").document(docId), payload)
                     }
                 }
             }
@@ -978,9 +1002,10 @@ class FirestoreRagRepository(
      * owned by the currently authenticated user.
      */
     suspend fun setBookShared(bookId: String, isShared: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        val firestore = db ?: return@withContext Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
         try {
             val uid = requireAuthenticatedUid()
-            val bookRef = db.collection("rag_books").document(bookId)
+            val bookRef = firestore.collection("rag_books").document(bookId)
             val bookSnap = bookRef.get().await()
             if (!bookSnap.exists()) {
                 return@withContext Result.failure(NoSuchElementException("Book '$bookId' does not exist."))
@@ -990,7 +1015,7 @@ class FirestoreRagRepository(
                 return@withContext Result.failure(SecurityException("Only the book owner can change sharing permissions."))
             }
 
-            val folderRefs = db.collection("rag_folders")
+            val folderRefs = firestore.collection("rag_folders")
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("bookId", bookId)
                 .get()
@@ -998,7 +1023,7 @@ class FirestoreRagRepository(
                 .documents
                 .map { it.reference }
 
-            val chunkRefs = db.collection("rag_chunks")
+            val chunkRefs = firestore.collection("rag_chunks")
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("bookId", bookId)
                 .get()
@@ -1014,12 +1039,12 @@ class FirestoreRagRepository(
             // Update book + folders first so getAfter(book) & getAfter(folder) match incoming isShared
             val folderSlices = folderRefs.chunked(MAX_FOLDER_BATCH_OPS)
             if (folderSlices.isEmpty()) {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 batch.update(bookRef, updatePayload)
                 batch.commit().await()
             } else {
                 for ((idx, slice) in folderSlices.withIndex()) {
-                    val batch = db.batch()
+                    val batch = firestore.batch()
                     if (idx == 0) {
                         batch.update(bookRef, updatePayload)
                     }
@@ -1031,7 +1056,7 @@ class FirestoreRagRepository(
             }
 
             for (slice in chunkRefs.chunked(MAX_CHUNK_BATCH_OPS)) {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 for (ref in slice) {
                     batch.update(ref, updatePayload)
                 }
@@ -1058,12 +1083,13 @@ class FirestoreRagRepository(
                 runCatching { com.example.service.PdfToCloudRagConverter.resolveStoredPdfFile(ctx, bookId)?.delete() }
             }
             val uid = authProvider()
-            if (uid.isNullOrBlank()) {
+            val firestore = db
+            if (firestore == null || uid.isNullOrBlank()) {
                 removeCalibratedBundle(bookId)
                 runCatching { writeLocalBackupSnapshot() }
                 return@withContext Result.success(Unit)
             }
-            val bookRef = db.collection("rag_books").document(bookId)
+            val bookRef = firestore.collection("rag_books").document(bookId)
             val bookSnap = bookRef.get().await()
             if (!bookSnap.exists()) {
                 removeCalibratedBundle(bookId)
@@ -1073,7 +1099,7 @@ class FirestoreRagRepository(
                 return@withContext Result.failure(SecurityException("Only the book owner can delete this book."))
             }
 
-            val chunkRefs = db.collection("rag_chunks")
+            val chunkRefs = firestore.collection("rag_chunks")
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("bookId", bookId)
                 .get()
@@ -1081,7 +1107,7 @@ class FirestoreRagRepository(
                 .documents
                 .map { it.reference }
 
-            val folderRefs = db.collection("rag_folders")
+            val folderRefs = firestore.collection("rag_folders")
                 .whereEqualTo("ownerId", uid)
                 .whereEqualTo("bookId", bookId)
                 .get()
@@ -1092,7 +1118,7 @@ class FirestoreRagRepository(
             // Delete leaves first (chunks -> folders -> book) so non-owners never see dangling children
             val allDeletes = chunkRefs + folderRefs + bookRef
             for (slice in allDeletes.chunked(MAX_DELETE_BATCH_OPS)) {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 for (ref in slice) {
                     batch.delete(ref)
                 }
@@ -1119,6 +1145,9 @@ class FirestoreRagRepository(
     suspend fun calibrateWithFirebaseStore(
         onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }
     ): Result<RagCalibrationReport> = withContext(Dispatchers.IO) {
+        if (db == null) {
+            return@withContext Result.failure(IllegalStateException("Cloud Firestore is unavailable in offline build."))
+        }
         try {
             val uid = requireAuthenticatedUid()
             val localMergedBefore = loadAllLocalAndCalibratedBundles()

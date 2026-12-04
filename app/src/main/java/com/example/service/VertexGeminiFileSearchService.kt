@@ -690,8 +690,8 @@ class VertexGeminiFileSearchService(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.d(TAG, "Auth token unavailable for proxy header: ${e.message}")
+        } catch (t: Throwable) {
+            Log.d(TAG, "Auth token unavailable for proxy header: ${t.message}")
         }
 
         try {
@@ -701,8 +701,8 @@ class VertexGeminiFileSearchService(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.d(TAG, "AppCheck token unavailable for proxy header: ${e.message}")
+        } catch (t: Throwable) {
+            Log.d(TAG, "AppCheck token unavailable for proxy header: ${t.message}")
         }
     }
 }

@@ -431,76 +431,90 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
         _isSearchGroundingEnabled.value = prefs.getBoolean("search_grounding_v2", true)
         ttsHelper.setVoiceGender(_voiceGender.value)
         GeminiApiClient.preferredModel = _selectedModel.value
-        com.example.service.RamsesNotificationManager.ensureChannelsCreated(application.applicationContext)
-        if (_notificationsEnabled.value && _dailyWisdomEnabled.value) {
-            com.example.service.RamsesNotificationManager.scheduleDailyWisdomAlarm(application.applicationContext, true)
+        runCatching {
+            com.example.service.RamsesNotificationManager.ensureChannelsCreated(application.applicationContext)
+            if (_notificationsEnabled.value && _dailyWisdomEnabled.value) {
+                com.example.service.RamsesNotificationManager.scheduleDailyWisdomAlarm(application.applicationContext, true)
+            }
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            cloudRagRepo.warmUpLocalIndexes()
-            val bundled = cloudRagRepo.loadAllLocalAndCalibratedBundles()
-            if (_cloudRagBooks.value.isEmpty() && bundled.isNotEmpty()) {
-                _cloudRagBooks.value = bundled.map { it.book }
-                _cloudRagFolders.value = bundled.flatMap { it.folders }
-            }
-            runCatching { cloudRagRepo.writeLocalBackupSnapshot() }
-            seedDefaultRagDocuments()
-            if (hasExplicitSessionSelection) return@launch
-            val savedPrefSessionId = prefs.getString("current_session_id", null)
-            val savedHasMessages = !savedPrefSessionId.isNullOrBlank() &&
-                chatHistoryRepo.getSessionById(savedPrefSessionId) != null &&
-                chatHistoryRepo.getMessageCountForSession(savedPrefSessionId) > 0
-            val resolvedStartupSessionId = when {
-                savedHasMessages -> savedPrefSessionId!!
-                else -> {
-                    chatHistoryRepo.getMostRecentNonEmptySession()?.id
-                        ?: if (!savedPrefSessionId.isNullOrBlank() &&
-                            chatHistoryRepo.getSessionById(savedPrefSessionId) != null
-                        ) {
-                            savedPrefSessionId
-                        } else {
-                            chatHistoryRepo.getAllSessionsList().firstOrNull()?.id ?: _currentSessionId.value
-                        }
+            try {
+                cloudRagRepo.warmUpLocalIndexes()
+                val bundled = cloudRagRepo.loadAllLocalAndCalibratedBundles()
+                if (_cloudRagBooks.value.isEmpty() && bundled.isNotEmpty()) {
+                    _cloudRagBooks.value = bundled.map { it.book }
+                    _cloudRagFolders.value = bundled.flatMap { it.folders }
                 }
+                runCatching { cloudRagRepo.writeLocalBackupSnapshot() }
+                seedDefaultRagDocuments()
+                if (hasExplicitSessionSelection) return@launch
+                val savedPrefSessionId = prefs.getString("current_session_id", null)
+                val savedHasMessages = !savedPrefSessionId.isNullOrBlank() &&
+                    chatHistoryRepo.getSessionById(savedPrefSessionId) != null &&
+                    chatHistoryRepo.getMessageCountForSession(savedPrefSessionId) > 0
+                val resolvedStartupSessionId = when {
+                    savedHasMessages -> savedPrefSessionId!!
+                    else -> {
+                        chatHistoryRepo.getMostRecentNonEmptySession()?.id
+                            ?: if (!savedPrefSessionId.isNullOrBlank() &&
+                                chatHistoryRepo.getSessionById(savedPrefSessionId) != null
+                            ) {
+                                savedPrefSessionId
+                            } else {
+                                chatHistoryRepo.getAllSessionsList().firstOrNull()?.id ?: _currentSessionId.value
+                            }
+                    }
+                }
+                if (hasExplicitSessionSelection) return@launch
+                if (_currentSessionId.value != resolvedStartupSessionId) {
+                    _currentSessionId.value = resolvedStartupSessionId
+                }
+                ensureCurrentSessionExists(resolvedStartupSessionId)
+                val startupHistory = chatHistoryRepo.getMessagesForSessionOnce(resolvedStartupSessionId)
+                if (hasExplicitSessionSelection) return@launch
+                if (_currentSessionId.value == resolvedStartupSessionId && startupHistory.isNotEmpty()) {
+                    _messages.value = startupHistory
+                }
+                observeMessagesForSession(resolvedStartupSessionId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e("RamsesVM", "Startup IO initialization error: ${t.message}", t)
             }
-            if (hasExplicitSessionSelection) return@launch
-            if (_currentSessionId.value != resolvedStartupSessionId) {
-                _currentSessionId.value = resolvedStartupSessionId
-            }
-            ensureCurrentSessionExists(resolvedStartupSessionId)
-            val startupHistory = chatHistoryRepo.getMessagesForSessionOnce(resolvedStartupSessionId)
-            if (hasExplicitSessionSelection) return@launch
-            if (_currentSessionId.value == resolvedStartupSessionId && startupHistory.isNotEmpty()) {
-                _messages.value = startupHistory
-            }
-            observeMessagesForSession(resolvedStartupSessionId)
         }
 
         viewModelScope.launch {
             authManager.currentUser.collect { user ->
-                if (user != null) {
-                    val resolvedName = user.displayName ?: "مستخدم مسجل"
-                    prefs.edit()
-                        .putString("user_display_name", resolvedName)
-                        .putString("user_provider", "GOOGLE")
-                        .remove("user_is_signed_in")
-                        .apply()
-                    _userProfile.value = resolveEffectiveUserProfile()
-                    firestoreRepo.syncUserProfile(user)
-                    startCloudRagListeners()
-                    syncFiveBooksToCloudFirebase()
+                try {
+                    if (user != null) {
+                        val resolvedName = user.displayName ?: "مستخدم مسجل"
+                        prefs.edit()
+                            .putString("user_display_name", resolvedName)
+                            .putString("user_provider", "GOOGLE")
+                            .remove("user_is_signed_in")
+                            .apply()
+                        _userProfile.value = resolveEffectiveUserProfile()
+                        firestoreRepo.syncUserProfile(user)
+                        startCloudRagListeners()
+                        syncFiveBooksToCloudFirebase()
 
-                    // Cloud Chat History Service: Auto-sync and restore user's past chats from their Google Account
-                    val newUid = user.uid
-                    if (lastActiveUserId != newUid) {
-                        lastActiveUserId = newUid
-                        syncAndRestoreUserChatHistory(newUid)
+                        // Cloud Chat History Service: Auto-sync and restore user's past chats from their Google Account
+                        val newUid = user.uid
+                        if (lastActiveUserId != newUid) {
+                            lastActiveUserId = newUid
+                            syncAndRestoreUserChatHistory(newUid)
+                        }
+                    } else {
+                        stopCloudRagListenersAndUseBundledSeed()
+                        _userProfile.value = resolveEffectiveUserProfile()
                     }
-                } else {
-                    stopCloudRagListenersAndUseBundledSeed()
-                    _userProfile.value = resolveEffectiveUserProfile()
+                    syncOAuthStateToWidgets()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w("RamsesVM", "Auth state observer handled error safely: ${t.message}", t)
                 }
-                syncOAuthStateToWidgets()
             }
         }
 
@@ -1120,19 +1134,25 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
         cloudFoldersListenerJob = null
 
         viewModelScope.launch(Dispatchers.IO) {
-            val allLocal = cloudRagRepo.loadAllLocalAndCalibratedBundles()
-            val books = allLocal.map { it.book }
-            val folders = allLocal.flatMap { it.folders }
-            val totalChunks = allLocal.sumOf { it.chunks.size }
-            _cloudRagBooks.value = books
-            _cloudRagFolders.value = folders
-            _cloudRagSyncState.value = CloudRagSyncState.Ready(
-                syncedBooksCount = books.size,
-                syncedFoldersCount = folders.size,
-                syncedChunksCount = totalChunks,
-                isCloudConnected = false,
-                statusMessage = "الكتب الـ ${books.size} مفهرسة محلياً (${folders.size} مجلداً صغيراً) • سجّل الدخول بـ Google للمعايرة السحابية"
-            )
+            try {
+                val allLocal = cloudRagRepo.loadAllLocalAndCalibratedBundles()
+                val books = allLocal.map { it.book }
+                val folders = allLocal.flatMap { it.folders }
+                val totalChunks = allLocal.sumOf { it.chunks.size }
+                _cloudRagBooks.value = books
+                _cloudRagFolders.value = folders
+                _cloudRagSyncState.value = CloudRagSyncState.Ready(
+                    syncedBooksCount = books.size,
+                    syncedFoldersCount = folders.size,
+                    syncedChunksCount = totalChunks,
+                    isCloudConnected = false,
+                    statusMessage = "الكتب الـ ${books.size} مفهرسة محلياً (${folders.size} مجلداً صغيراً) • سجّل الدخول بـ Google للمعايرة السحابية"
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w("RamsesVM", "Failed loading local RAG seed safely: ${t.message}")
+            }
         }
     }
 
@@ -2338,13 +2358,15 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun syncOAuthStateToWidgets() {
-        val hasPersonalKey = _customGeminiApiKey.value.isNotBlank()
-        val email = authManager.currentUser.value?.email.orEmpty()
-        prefs.edit()
-            .putBoolean("widget_oauth_authorized", hasPersonalKey)
-            .putString("widget_oauth_email", email)
-            .apply()
-        com.example.widget.RamsesWidgetProvider.refreshAllAppWidgets(getApplication())
+        runCatching {
+            val hasPersonalKey = _customGeminiApiKey.value.isNotBlank()
+            val email = authManager.currentUser.value?.email.orEmpty()
+            prefs.edit()
+                .putBoolean("widget_oauth_authorized", hasPersonalKey)
+                .putString("widget_oauth_email", email)
+                .apply()
+            com.example.widget.RamsesWidgetProvider.refreshAllAppWidgets(getApplication())
+        }
     }
 
     fun extractGeminiApiKeyFromText(raw: String): String? {

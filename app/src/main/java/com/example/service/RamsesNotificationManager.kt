@@ -261,7 +261,7 @@ object RamsesNotificationManager {
         )
 
         if (!enabled) {
-            alarmManager.cancel(pendingIntent)
+            runCatching { alarmManager.cancel(pendingIntent) }
             return
         }
 
@@ -274,11 +274,13 @@ object RamsesNotificationManager {
             }
         }
 
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            cal.timeInMillis,
-            AlarmManager.INTERVAL_DAY,
-            pendingIntent
-        )
+        runCatching {
+            alarmManager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                cal.timeInMillis,
+                AlarmManager.INTERVAL_DAY,
+                pendingIntent
+            )
+        }
     }
 }

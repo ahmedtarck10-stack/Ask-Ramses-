@@ -15,7 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 class FirestoreChatRepository(
-    private val db: FirebaseFirestore
+    private val db: FirebaseFirestore?
 ) {
     companion object {
         private const val TAG = "FirestoreChatRepo"
@@ -26,18 +26,35 @@ class FirestoreChatRepository(
         fun getInstance(context: Context): FirestoreChatRepository {
             return instance ?: synchronized(this) {
                 val appCtx = context.applicationContext ?: context
-                com.example.firebase.ensureFirebaseInitialized(appCtx)
-                val dbId = appCtx.getString(R.string.firestore_database_id)
-                val firestore = FirebaseFirestore.getInstance(dbId)
+                val firestore = runCatching {
+                    if (!com.example.firebase.ensureFirebaseInitialized(appCtx)) {
+                        null
+                    } else {
+                        val dbIdRes = appCtx.resources.getIdentifier(
+                            "firestore_database_id",
+                            "string",
+                            appCtx.packageName
+                        )
+                        val dbId = if (dbIdRes != 0) appCtx.getString(dbIdRes).trim() else ""
+                        if (dbId.isNotBlank()) {
+                            FirebaseFirestore.getInstance(dbId)
+                        } else {
+                            FirebaseFirestore.getInstance()
+                        }
+                    }
+                }.onFailure {
+                    Log.w(TAG, "Cloud Firestore unavailable for chat sync: ${it.message}")
+                }.getOrNull()
                 instance ?: FirestoreChatRepository(firestore).also { instance = it }
             }
         }
     }
 
     suspend fun syncUserProfile(user: FirebaseUser) {
+        val firestore = db ?: return
         val path = "users/${user.uid}"
         try {
-            val userDoc = db.collection("users").document(user.uid)
+            val userDoc = firestore.collection("users").document(user.uid)
             val existingSnap = userDoc.get().await()
             val data = mutableMapOf<String, Any>(
                 "uid" to user.uid,
@@ -60,9 +77,10 @@ class FirestoreChatRepository(
     }
 
     suspend fun saveSession(session: ChatSession, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/${session.id}"
         try {
-            val sessionDoc = db.collection("users").document(userId)
+            val sessionDoc = firestore.collection("users").document(userId)
                 .collection("sessions").document(session.id)
 
             val existingSnap = sessionDoc.get().await()
@@ -91,9 +109,10 @@ class FirestoreChatRepository(
      * Safe even if the user signed in mid-session before the session document existed in Firestore.
      */
     suspend fun upsertSessionMetadata(sessionId: String, title: String, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/$sessionId"
         try {
-            val sessionDoc = db.collection("users").document(userId)
+            val sessionDoc = firestore.collection("users").document(userId)
                 .collection("sessions").document(sessionId)
 
             val existingSnap = sessionDoc.get().await()
@@ -119,9 +138,10 @@ class FirestoreChatRepository(
     }
 
     suspend fun setSessionPinned(sessionId: String, title: String, isPinned: Boolean, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/$sessionId"
         try {
-            val sessionDoc = db.collection("users").document(userId)
+            val sessionDoc = firestore.collection("users").document(userId)
                 .collection("sessions").document(sessionId)
             val existingSnap = sessionDoc.get().await()
             val data = mutableMapOf<String, Any>(
@@ -143,15 +163,16 @@ class FirestoreChatRepository(
     }
 
     suspend fun deleteSession(sessionId: String, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/$sessionId"
         try {
-            val sessionDoc = db.collection("users").document(userId)
+            val sessionDoc = firestore.collection("users").document(userId)
                 .collection("sessions").document(sessionId)
 
             // Delete subcollection messages first so no orphaned message documents remain
             val messagesSnap = sessionDoc.collection("messages").get().await()
             for (slice in messagesSnap.documents.chunked(400)) {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 slice.forEach { batch.delete(it.reference) }
                 batch.commit().await()
             }
@@ -166,9 +187,10 @@ class FirestoreChatRepository(
     }
 
     suspend fun clearAllSessions(userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions"
         try {
-            val sessionsSnap = db.collection("users").document(userId)
+            val sessionsSnap = firestore.collection("users").document(userId)
                 .collection("sessions")
                 .get()
                 .await()
@@ -183,9 +205,10 @@ class FirestoreChatRepository(
     }
 
     suspend fun deleteMessage(sessionId: String, messageId: String, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/$sessionId/messages/$messageId"
         try {
-            db.collection("users").document(userId)
+            firestore.collection("users").document(userId)
                 .collection("sessions").document(sessionId)
                 .collection("messages").document(messageId)
                 .delete()
@@ -198,9 +221,10 @@ class FirestoreChatRepository(
     }
 
     suspend fun saveMessage(message: ChatMessageEntity, userId: String) {
+        val firestore = db ?: return
         val path = "users/$userId/sessions/${message.sessionId}/messages/${message.id}"
         try {
-            val messageDoc = db.collection("users").document(userId)
+            val messageDoc = firestore.collection("users").document(userId)
                 .collection("sessions").document(message.sessionId)
                 .collection("messages").document(message.id)
 
@@ -228,9 +252,10 @@ class FirestoreChatRepository(
      * Fetches all chat sessions belonging to this authenticated Google user from Firestore.
      */
     suspend fun fetchAllSessions(userId: String): List<ChatSession> {
+        val firestore = db ?: return emptyList()
         val path = "users/$userId/sessions"
         return try {
-            val snapshot = db.collection("users").document(userId)
+            val snapshot = firestore.collection("users").document(userId)
                 .collection("sessions")
                 .get()
                 .await()
@@ -261,9 +286,10 @@ class FirestoreChatRepository(
      * Fetches all messages within a given session belonging to this authenticated user.
      */
     suspend fun fetchSessionMessages(userId: String, sessionId: String): List<ChatMessageEntity> {
+        val firestore = db ?: return emptyList()
         val path = "users/$userId/sessions/$sessionId/messages"
         return try {
-            val snapshot = db.collection("users").document(userId)
+            val snapshot = firestore.collection("users").document(userId)
                 .collection("sessions").document(sessionId)
                 .collection("messages")
                 .get()
@@ -301,6 +327,7 @@ class FirestoreChatRepository(
      * When switching or signing back into their Google account, their history is restored.
      */
     suspend fun restoreUserChatHistoryFromCloud(userId: String, chatDao: com.example.data.db.ChatDao): Int {
+        if (db == null) return 0
         val cloudSessions = fetchAllSessions(userId)
         if (cloudSessions.isEmpty()) {
             Log.d(TAG, "No cloud sessions found for Google user: $userId")
@@ -328,6 +355,7 @@ class FirestoreChatRepository(
      * Backs up existing local Room chats into this Google user's Firestore cloud storage.
      */
     suspend fun backupLocalChatsToCloud(userId: String, chatDao: com.example.data.db.ChatDao) {
+        if (db == null) return
         try {
             val localSessions = chatDao.getAllSessionsList()
             for (session in localSessions) {

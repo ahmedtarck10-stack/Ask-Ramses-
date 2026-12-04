@@ -19,12 +19,21 @@ private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 fun ensureFirebaseInitialized(context: Context): Boolean {
     return try {
         val appCtx = context.applicationContext ?: context
-        if (FirebaseApp.getApps(appCtx).isEmpty()) {
-            FirebaseApp.initializeApp(appCtx)
+        if (FirebaseApp.getApps(appCtx).isNotEmpty()) {
+            return true
         }
+        val appIdResId = appCtx.resources.getIdentifier("google_app_id", "string", appCtx.packageName)
+        val hasAppId = appIdResId != 0 && runCatching { appCtx.getString(appIdResId) }
+            .getOrNull()
+            ?.isNotBlank() == true
+        if (!hasAppId) {
+            Log.w(TAG, "Missing google_app_id resource; Firebase running in offline passthrough mode.")
+            return false
+        }
+        FirebaseApp.initializeApp(appCtx)
         FirebaseApp.getApps(appCtx).isNotEmpty()
-    } catch (e: Exception) {
-        Log.e(TAG, "FirebaseApp initialization check failed: ${e.message}")
+    } catch (t: Throwable) {
+        Log.e(TAG, "FirebaseApp initialization check failed: ${t.message}")
         false
     }
 }
@@ -78,7 +87,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
-    } catch (e: Exception) {
-        Log.e(TAG, "Failed to initialize Firebase App Check", e)
+    } catch (t: Throwable) {
+        Log.e(TAG, "Failed to initialize Firebase App Check", t)
     }
 }

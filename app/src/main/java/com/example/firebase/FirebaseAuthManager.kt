@@ -53,14 +53,17 @@ class FirebaseAuthManager(private val context: Context) {
         }
     }
 
-    private val auth: FirebaseAuth by lazy {
-        ensureFirebaseInitialized(context)
-        FirebaseAuth.getInstance()
+    private val auth: FirebaseAuth? by lazy {
+        runCatching {
+            if (ensureFirebaseInitialized(context)) FirebaseAuth.getInstance() else null
+        }.onFailure {
+            Log.w(TAG, "FirebaseAuth unavailable: ${it.message}")
+        }.getOrNull()
     }
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _currentUser = MutableStateFlow<FirebaseUser?>(
-        runCatching { auth.currentUser }.getOrNull()
+        runCatching { auth?.currentUser }.getOrNull()
     )
     val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
 
@@ -77,7 +80,7 @@ class FirebaseAuthManager(private val context: Context) {
     }
 
     init {
-        runCatching { auth.addAuthStateListener(authStateListener) }
+        runCatching { auth?.addAuthStateListener(authStateListener) }
             .onFailure { Log.w(TAG, "AuthStateListener registration deferred: ${it.message}") }
     }
 
@@ -116,9 +119,12 @@ class FirebaseAuthManager(private val context: Context) {
             if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 throw IllegalStateException("Unexpected credential type: ${credential.type}")
             }
+            val firebaseAuth = auth ?: throw IllegalStateException(
+                "Firebase is not configured in this APK build (missing google-services.json)."
+            )
             val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
             val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
-            val authResult = auth.signInWithCredential(firebaseCredential).await()
+            val authResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
             val user = authResult.user ?: throw IllegalStateException("Firebase user is null after sign in")
 
             Result.success(user)
@@ -155,7 +161,7 @@ class FirebaseAuthManager(private val context: Context) {
 
     fun signOut() {
         clearOAuthAccessTokenAsync()
-        auth.signOut()
+        runCatching { auth?.signOut() }
         ioScope.launch {
             try {
                 CredentialManager.create(context)

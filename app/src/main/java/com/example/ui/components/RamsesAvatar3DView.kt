@@ -112,12 +112,13 @@ fun RamsesAvatar3DView(
     val sharedResources = remember(context) {
         if (isFilament3DSupported(context)) getOrCreateSharedFilamentResources(context) else null
     }
+    var sceneRenderFailed by remember { mutableStateOf(false) }
     var mount3DEngine by remember { mutableStateOf(false) }
     var userRotationY by remember { mutableFloatStateOf(0f) }
     var accumulatedHapticDrag by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(sharedResources) {
-        if (sharedResources != null) {
+    LaunchedEffect(sharedResources, sceneRenderFailed) {
+        if (sharedResources != null && !sceneRenderFailed) {
             awaitSafeFilamentEngineMount()
             mount3DEngine = true
         }
@@ -213,7 +214,7 @@ fun RamsesAvatar3DView(
             }
     ) {
         // 1. The 3D Filament SceneView (or Royal 2D Fallback if GLES 3.0 / Filament unavailable)
-        if (sharedResources != null) {
+        if (sharedResources != null && !sceneRenderFailed) {
             if (mount3DEngine) {
                 FilamentAvatarViewport(
                     shared = sharedResources,
@@ -230,7 +231,8 @@ fun RamsesAvatar3DView(
                     userRotationY = userRotationY,
                     pureBlackBackground = pureBlackBackground,
                     sceneSlot = sceneSlot,
-                    environmentTheme = environmentTheme
+                    environmentTheme = environmentTheme,
+                    onSceneFailed = { sceneRenderFailed = true }
                 )
             } else {
                 Box(
@@ -465,7 +467,8 @@ private fun FilamentAvatarViewport(
     userRotationY: Float,
     pureBlackBackground: Boolean = false,
     sceneSlot: String = "main",
-    environmentTheme: SceneEnvironmentTheme = SceneEnvironmentTheme.MIDNIGHT_OBSIDIAN
+    environmentTheme: SceneEnvironmentTheme = SceneEnvironmentTheme.MIDNIGHT_OBSIDIAN,
+    onSceneFailed: (() -> Unit)? = null
 ) {
     var currentModelNode by remember { mutableStateOf<ModelNode?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -645,7 +648,8 @@ private fun FilamentAvatarViewport(
             childNodes = activeNodes,
             pureBlackBackground = pureBlackBackground,
             environmentTheme = environmentTheme,
-            useMediaOverlayZOrder = false
+            useMediaOverlayZOrder = false,
+            onSceneFailed = onSceneFailed
         )
 
         if (isLoading) {
