@@ -10,7 +10,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.R
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -89,7 +88,21 @@ class FirebaseAuthManager(private val context: Context) {
     suspend fun signInWithGoogle(activity: Activity): Result<FirebaseUser> {
         return try {
             val credentialManager = CredentialManager.create(activity)
-            val webClientId = activity.getString(R.string.default_web_client_id)
+            val webClientIdResId = activity.resources.getIdentifier(
+                "default_web_client_id",
+                "string",
+                activity.packageName
+            )
+            val webClientId = if (webClientIdResId != 0) {
+                activity.getString(webClientIdResId)
+            } else {
+                ""
+            }
+            if (webClientId.isBlank()) {
+                throw IllegalStateException(
+                    "Missing Firebase Web Client ID (default_web_client_id). Verify app/google-services.json."
+                )
+            }
 
             val googleOption = GetSignInWithGoogleOption.Builder(webClientId)
                 .build()
