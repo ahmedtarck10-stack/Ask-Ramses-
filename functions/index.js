@@ -21,6 +21,7 @@ const ALLOWED_MODELS = new Map([
 ]);
 
 const ALLOWED_ORIGIN_REGEXES = [
+  /^https:\/\/ahmedtarck10-stack\.github\.io$/i,
   /^https:\/\/gen-lang-client-0341227885\.(web\.app|firebaseapp\.com)$/i,
   /^https:\/\/project-27288ba6-433e-4f10-9c9\.(web\.app|firebaseapp\.com)$/i,
   /^https:\/\/[a-z0-9-]+\.(europe-west2|us-central1|a)\.run\.app$/i,
@@ -151,9 +152,10 @@ exports.geminiProxy = onRequest(
       return;
     }
 
-    const callUpstream = async (targetModel) => {
+    const callUpstream = async (targetModel, streaming = true) => {
+      const action = streaming ? "streamGenerateContent?alt=sse" : "generateContent";
       const upstreamUrl =
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:streamGenerateContent?alt=sse`;
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:${action}`;
       return fetch(upstreamUrl, {
         method: "POST",
         headers: {
@@ -165,9 +167,22 @@ exports.geminiProxy = onRequest(
     };
 
     try {
-      let upstream = await callUpstream(requestedModel);
-      if (upstream.status === 404 && fallbackModel !== requestedModel) {
-        upstream = await callUpstream(fallbackModel);
+      const targetModel = fallbackModel || requestedModel;
+      let upstream = await callUpstream(targetModel, true);
+      if (upstream.status === 404 && targetModel !== "gemini-2.5-flash") {
+        upstream = await callUpstream("gemini-2.5-flash", true);
+      }
+
+      if ((!upstream.ok || !upstream.body) && upstream.status >= 500) {
+        const nonStreamRes = await callUpstream(targetModel, false);
+        if (nonStreamRes.ok) {
+          const jsonText = await nonStreamRes.text();
+          res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache, no-transform");
+          res.write(`data: ${jsonText}\n\n`);
+          res.end();
+          return;
+        }
       }
 
       if (!upstream.ok || !upstream.body) {

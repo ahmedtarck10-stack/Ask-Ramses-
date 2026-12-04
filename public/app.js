@@ -38,8 +38,27 @@ const STORAGE_KEYS = {
   DEV_CONFIG: "ramses_web_dev_config_v1"
 };
 
-const SOLE_RAMSES_MODEL_PATH = "./models/Ramses.final.glb?v=20261129";
-const RAMSES_AVATAR_PATH = "./icons/ramses-avatar.jpg";
+const APP_ASSET_BASE = (() => {
+  try {
+    return new URL("./", import.meta.url).href;
+  } catch {
+    return "./";
+  }
+})();
+
+function assetUrl(relPath) {
+  const raw = String(relPath || "").trim();
+  if (!raw) return "";
+  if (/^(https?:|data:|blob:|\/)/i.test(raw)) return raw;
+  try {
+    return new URL(raw.replace(/^\.?\//, ""), APP_ASSET_BASE).href;
+  } catch {
+    return raw;
+  }
+}
+
+const SOLE_RAMSES_MODEL_PATH = assetUrl("models/Ramses.final.glb?v=20261204");
+const RAMSES_AVATAR_PATH = assetUrl("icons/ramses-avatar.jpg");
 
 function resolveAvatarUrl() {
   if (typeof window !== "undefined" && typeof window.__RAMSES_AVATAR_B64__ === "string" && window.__RAMSES_AVATAR_B64__.length > 50) {
@@ -50,8 +69,25 @@ function resolveAvatarUrl() {
   const domLogoSrc = typeof document !== "undefined"
     ? document.querySelector(".topbar-brand-logo")?.getAttribute("src")
     : null;
-  if (domLogoSrc && domLogoSrc.startsWith("data:")) return domLogoSrc;
+  if (domLogoSrc && (domLogoSrc.startsWith("data:") || domLogoSrc.startsWith("http") || domLogoSrc.startsWith("./"))) {
+    return domLogoSrc;
+  }
   return RAMSES_AVATAR_PATH;
+}
+
+let __modelViewerLoadPromise = null;
+function ensureModelViewerDefined() {
+  if (typeof customElements !== "undefined" && customElements.get("model-viewer")) {
+    return Promise.resolve(true);
+  }
+  if (__modelViewerLoadPromise) return __modelViewerLoadPromise;
+  __modelViewerLoadPromise = import(assetUrl("vendor/model-viewer.min.js"))
+    .then(() => true)
+    .catch((err) => {
+      console.warn("model-viewer module load warning:", err);
+      return false;
+    });
+  return __modelViewerLoadPromise;
 }
 
 let __cachedGlbUrl = null;
@@ -786,7 +822,6 @@ async function init() {
   state.geminiApiKey = extractGeminiApiKey(safeGetStorage(STORAGE_KEYS.GEMINI_KEY, "")) || "";
   try {
     resolveStartupSession();
-    setupModelViewerStage();
     applyThemeAndLanguage();
     bindUI();
     renderAll();
@@ -796,8 +831,19 @@ async function init() {
   registerServiceWorker();
   checkPermissionsStatus().catch(() => {});
   maybeTriggerDailyWisdomOnVisit();
-  setTimeout(() => { loadBundledRagBooks(); }, 180);
   initFirebaseWebOptional();
+
+  const scheduleHeavyAssets = () => {
+    ensureModelViewerDefined().finally(() => {
+      setupModelViewerStage();
+    });
+    loadBundledRagBooks();
+  };
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(scheduleHeavyAssets, { timeout: 600 });
+  } else {
+    setTimeout(scheduleHeavyAssets, 80);
+  }
 }
 
 function resolveStartupSession() {
@@ -882,7 +928,7 @@ async function loadBundledRagBooks() {
       }
     }
     if (!jsonObj) {
-      const res = await fetch("./rag/ramses_5books_rag.pack");
+      const res = await fetch(assetUrl("rag/ramses_5books_rag.pack"));
       if (!res.ok) return;
       if ("DecompressionStream" in window && res.body) {
         const ds = new DecompressionStream("gzip");
@@ -1139,32 +1185,35 @@ function redactApiKey(text) {
 const deadGeminiModels = new Set();
 let verifiedFastGeminiModel = "";
 
+function sanitizeErrorSnippet(raw) {
+  return redactApiKey(String(raw || ""))
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+}
+
+function mapUiModelToApiCandidates(modelId, isLiveVoice = false) {
+  switch (modelId) {
+    case "gemini-4-hydrogen":
+      return isLiveVoice
+        ? ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+        : ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    case "gemini-3.8-flash":
+      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    case "gemini-3.1-flash-lite":
+      return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+    default:
+      return modelId ? [modelId, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"] : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  }
+}
+
 function resolveDirectGeminiModels(modelId, isLiveVoice = false) {
   const candidates = [];
-  if (isLiveVoice) {
-    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
-      candidates.push(verifiedFastGeminiModel);
-    }
-    candidates.push("gemini-2.5-flash-lite");
-    candidates.push("gemini-2.5-flash");
-    candidates.push("gemini-2.0-flash");
-    const isFlashModel = modelId && modelId.includes("flash") && !modelId.includes("4-hydrogen") && !modelId.includes("3.1-flash-lite") && !modelId.includes("3.8-flash");
-    if (isFlashModel && !deadGeminiModels.has(modelId)) {
-      candidates.push(modelId);
-    }
-    if (modelId && !deadGeminiModels.has(modelId)) candidates.push(modelId);
-  } else {
-    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel) && (!modelId || deadGeminiModels.has(modelId))) {
-      candidates.push(verifiedFastGeminiModel);
-    }
-    if (modelId && !deadGeminiModels.has(modelId)) candidates.push(modelId);
-    if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
-      candidates.push(verifiedFastGeminiModel);
-    }
-    candidates.push("gemini-2.5-flash");
-    candidates.push("gemini-2.5-flash-lite");
-    candidates.push("gemini-2.0-flash");
+  if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
+    candidates.push(verifiedFastGeminiModel);
   }
+  candidates.push(...mapUiModelToApiCandidates(modelId, isLiveVoice));
   return candidates.filter((v, i, a) => v && !deadGeminiModels.has(v) && a.indexOf(v) === i);
 }
 
@@ -1241,7 +1290,19 @@ async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 30000, pare
       } catch {}
     }
   }
-  return accumulated || (isAr ? "تم استلام الاستجابة بنجاح." : "Response completed.");
+  if (!accumulated.trim()) {
+    throw new Error("EMPTY_SSE_STREAM");
+  }
+  return accumulated;
+}
+
+function extractTextFromGenerateJson(data) {
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  let text = "";
+  for (const p of parts) {
+    if (p?.text) text += p.text;
+  }
+  return text.trim();
 }
 
 async function streamGeminiResponse({
@@ -1332,8 +1393,118 @@ async function streamGeminiResponse({
   const modelsToTry = resolveDirectGeminiModels(state.model, isLiveVoice);
   let lastErrorMsg = "";
   let sawRateLimit = false;
+  let sawServerIssue = false;
   const firstByteTimeoutMs = isLiveVoice ? 8500 : 28000;
   const chunkTimeoutMs = isLiveVoice ? 12000 : 35000;
+
+  const delayMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const postGeminiWithTimeout = async (url, payloadObj) => {
+    const reqCtrl = new AbortController();
+    let timedOut = false;
+    const onParentAbort = () => reqCtrl.abort();
+    if (signal) {
+      if (signal.aborted) reqCtrl.abort();
+      else signal.addEventListener("abort", onParentAbort, { once: true });
+    }
+    const timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      reqCtrl.abort();
+    }, firstByteTimeoutMs);
+    try {
+      return await fetch(url, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": personalApiKey
+        },
+        body: JSON.stringify(payloadObj),
+        signal: reqCtrl.signal
+      });
+    } catch (fetchErr) {
+      if (timedOut && !signal?.aborted) {
+        throw new Error("REQUEST_TIMEOUT");
+      }
+      throw fetchErr;
+    } finally {
+      clearTimeout(timeoutHandle);
+      if (signal) signal.removeEventListener("abort", onParentAbort);
+    }
+  };
+
+  const inspectHttpFailure = async (res, targetModel) => {
+    const rawErr = sanitizeErrorSnippet(await res.text().catch(() => ""));
+    const isInvalidKey =
+      res.status === 401 ||
+      (res.status === 400 && (/API_KEY_INVALID|API key not valid/i).test(rawErr));
+    if (isInvalidKey) {
+      throw Object.assign(
+        new Error(
+          isAr
+            ? "مفتاح Google AI Studio غير صالح أو منتهي الصلاحية. افتح 👤 وأضف مفتاحاً صحيحاً من aistudio.google.com/apikey."
+            : "Your Google AI Studio API key is invalid or expired. Tap 👤 and paste a valid key from aistudio.google.com/apikey."
+        ),
+        { fatalAuth: true }
+      );
+    }
+    if (res.status === 403) {
+      throw Object.assign(
+        new Error(
+          isAr
+            ? "تم رفض الصلاحية لمفتاح API الخاص بك (403). تأكد من تفعيل Generative Language API على حسابك."
+            : "API key permission denied (403). Verify Generative Language API is enabled on your key."
+        ),
+        { fatalAuth: true }
+      );
+    }
+    if (res.status === 404) {
+      deadGeminiModels.add(targetModel);
+      return "retry_model";
+    }
+    if (res.status === 429) {
+      sawRateLimit = true;
+      lastErrorMsg = isAr
+        ? "تم تجاوز الحد المؤقت لطلبات مفتاحك الشخصي (429). انتظر ثوانٍ وأعد المحاولة."
+        : "Personal API key rate limit reached (429). Please retry in a few seconds.";
+      return "retry_model";
+    }
+    if (res.status >= 500) {
+      sawServerIssue = true;
+      lastErrorMsg = isAr
+        ? "واجهة الخادم تمر بازدحام مؤقت في الشبكة. أعد الإرسال بعد لحظة."
+        : "Temporary server/network hiccup. Please retry in a moment.";
+      return "fallback_non_stream";
+    }
+    lastErrorMsg = rawErr || `Error ${res.status}`;
+    throw new Error(lastErrorMsg);
+  };
+
+  const tryNonStreamingGenerate = async (targetModel, bodyObj) => {
+    const nonStreamEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (attempt > 0) await delayMs(350);
+      let res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
+      if (res.status === 400 && bodyObj.generationConfig.thinkingConfig) {
+        delete bodyObj.generationConfig.thinkingConfig;
+        res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
+      }
+      if (res.ok) {
+        const json = await res.json();
+        const text = extractTextFromGenerateJson(json);
+        if (text) {
+          onChunk(text);
+          verifiedFastGeminiModel = targetModel;
+          return text;
+        }
+        return null;
+      }
+      const action = await inspectHttpFailure(res, targetModel);
+      if (action === "retry_model") return null;
+    }
+    return null;
+  };
 
   for (const targetModel of modelsToTry) {
     if (signal?.aborted) {
@@ -1344,46 +1515,13 @@ async function streamGeminiResponse({
       contents,
       generationConfig: { ...baseGenConfig }
     };
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:streamGenerateContent?alt=sse`;
-    const fetchWithTimeout = async (payloadObj) => {
-      const reqCtrl = new AbortController();
-      let timedOut = false;
-      const onParentAbort = () => reqCtrl.abort();
-      if (signal) {
-        if (signal.aborted) reqCtrl.abort();
-        else signal.addEventListener("abort", onParentAbort, { once: true });
-      }
-      const timeoutHandle = setTimeout(() => {
-        timedOut = true;
-        reqCtrl.abort();
-      }, firstByteTimeoutMs);
-      try {
-        return await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": personalApiKey
-          },
-          body: JSON.stringify(payloadObj),
-          signal: reqCtrl.signal
-        });
-      } catch (fetchErr) {
-        if (timedOut && !signal?.aborted) {
-          throw new Error("REQUEST_TIMEOUT");
-        }
-        throw fetchErr;
-      } finally {
-        clearTimeout(timeoutHandle);
-        if (signal) signal.removeEventListener("abort", onParentAbort);
-      }
-    };
+    const sseEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:streamGenerateContent?alt=sse`;
 
     try {
-      let res = await fetchWithTimeout(bodyObj);
-
+      let res = await postGeminiWithTimeout(sseEndpoint, bodyObj);
       if (res.status === 400 && bodyObj.generationConfig.thinkingConfig) {
         delete bodyObj.generationConfig.thinkingConfig;
-        res = await fetchWithTimeout(bodyObj);
+        res = await postGeminiWithTimeout(sseEndpoint, bodyObj);
       }
 
       if (res.ok && res.body) {
@@ -1392,53 +1530,35 @@ async function streamGeminiResponse({
         return text;
       }
 
-      const rawErr = redactApiKey(await res.text().catch(() => ""));
-      const isInvalidKey =
-        res.status === 401 ||
-        (res.status === 400 && (/API_KEY_INVALID|API key not valid/i).test(rawErr));
-      if (isInvalidKey) {
-        throw Object.assign(
-          new Error(
-            isAr
-              ? "مفتاح Google AI Studio غير صالح أو منتهي الصلاحية. افتح 👤 وأضف مفتاحاً صحيحاً من aistudio.google.com/apikey."
-              : "Your Google AI Studio API key is invalid or expired. Tap 👤 and paste a valid key from aistudio.google.com/apikey."
-          ),
-          { fatalAuth: true }
-        );
+      const action = await inspectHttpFailure(res, targetModel);
+      if (action === "fallback_non_stream") {
+        await delayMs(200);
+        const nonStreamText = await tryNonStreamingGenerate(targetModel, bodyObj);
+        if (nonStreamText) return nonStreamText;
       }
-      if (res.status === 403) {
-        throw Object.assign(
-          new Error(
-            isAr
-              ? `تم رفض الصلاحية لمفتاح API الخاص بك (403). تأكد من تفعيل Generative Language API على حسابك: ${rawErr.slice(0, 120)}`
-              : `API key permission denied (403): ${rawErr.slice(0, 120)}`
-          ),
-          { fatalAuth: true }
-        );
-      }
-      if (res.status === 404) {
-        deadGeminiModels.add(targetModel);
-        lastErrorMsg = `HTTP 404 ${rawErr.slice(0, 140)}`;
-        continue;
-      }
-      if (res.status === 429) {
-        sawRateLimit = true;
-        lastErrorMsg = isAr
-          ? "تم تجاوز الحد المؤقت لطلبات مفتاحك الشخصي (429). انتظر ثوانٍ أو استخدم مفتاح AI Studio جديداً."
-          : "Personal API key rate limit reached (429). Please retry shortly or update your AI Studio key.";
-        continue;
-      }
-      lastErrorMsg = `HTTP ${res.status} ${rawErr.slice(0, 140)}`;
-      if (res.status >= 500) continue;
-      throw new Error(lastErrorMsg);
     } catch (stepErr) {
       if (stepErr?.fatalAuth || signal?.aborted || stepErr?.name === "AbortError") {
         throw stepErr;
       }
       const msg = String(stepErr?.message || "");
-      if (msg === "REQUEST_TIMEOUT" || msg === "STREAM_CHUNK_TIMEOUT" || stepErr instanceof TypeError) {
+      if (
+        msg === "REQUEST_TIMEOUT" ||
+        msg === "STREAM_CHUNK_TIMEOUT" ||
+        msg === "EMPTY_SSE_STREAM" ||
+        stepErr instanceof TypeError
+      ) {
+        try {
+          await delayMs(200);
+          const nonStreamText = await tryNonStreamingGenerate(targetModel, bodyObj);
+          if (nonStreamText) return nonStreamText;
+        } catch (fallbackErr) {
+          if (fallbackErr?.fatalAuth || signal?.aborted || fallbackErr?.name === "AbortError") {
+            throw fallbackErr;
+          }
+        }
+        sawServerIssue = true;
         lastErrorMsg = isAr
-          ? "انتهت مهلة انتظار الخادم، جرّب مجدداً."
+          ? "انتهت مهلة انتظار الخادم أو تعذر البث المباشر، جرّب مجدداً."
           : "Server response timed out, please retry.";
         continue;
       }
@@ -1446,10 +1566,10 @@ async function streamGeminiResponse({
     }
   }
 
-  if (sawRateLimit) {
+  if (sawRateLimit || sawServerIssue) {
     throw new Error(lastErrorMsg);
   }
-  throw new Error(lastErrorMsg || (isAr ? "تعذر الوصول إلى نقطة Gemini API المباشرة." : "Failed to reach Gemini API endpoint."));
+  throw new Error(lastErrorMsg || (isAr ? "تعذر الوصول إلى خدمة Gemini API حالياً، جرّب مجدداً." : "Unable to reach Gemini API right now. Please retry."));
 }
 
 function buildOfflineBookSynthesis(prompt, bookHits, isDeepResearch, isAr) {
