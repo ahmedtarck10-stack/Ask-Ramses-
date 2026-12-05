@@ -3849,8 +3849,13 @@ body.gem-gemini .stage-ambient-halo {
 }
 
 #glb-canvas-container model-viewer.hidden,
-#ramsesModelViewer.hidden {
+#glb-canvas-container model-viewer[hidden],
+#ramsesModelViewer.hidden,
+#ramsesModelViewer[hidden],
+#desktopGeminiOrb.hidden {
   display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 #ramsesModelViewer.live-suspended {
@@ -4660,6 +4665,11 @@ body.theme-light .plus-menu {
   #glb-canvas-container model-viewer,
   #ramsesModelViewer {
     min-height: 150px;
+  }
+
+  .stage-ambient-halo,
+  .ambient-orb {
+    animation: none !important;
   }
 
   .workspace.mobile-chat-expanded .center-stage {

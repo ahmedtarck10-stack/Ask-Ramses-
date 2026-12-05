@@ -201,14 +201,16 @@ function ensureModelViewerShadowAlignment(mv) {
     styleEl.id = "ramsesMvCenterFix";
     root.appendChild(styleEl);
   }
-  // Never force canvas { display: block !important } — model-viewer keeps an extra
-  // hidden 2D snapshot canvas alongside #webgl-canvas; forcing display:block paints two models!
+  // CRITICAL: Never put display:block!important on :host (breaks .hidden in Gemini mode)
+  // and never show the 2D snapshot canvas alongside #webgl-canvas (causes double overlapping Ramses).
   const cssText = [
-    ":host{direction:ltr!important;text-align:center!important;display:block!important;}",
+    ":host{direction:ltr!important;text-align:center!important;}",
+    ":host(.hidden),:host([hidden]){display:none!important;visibility:hidden!important;pointer-events:none!important;}",
     ".container{width:100%!important;height:100%!important;direction:ltr!important;}",
     ".userInput{width:100%!important;height:100%!important;}",
     ".slot.canvas{direction:ltr!important;}",
-    "canvas.show,canvas#webgl-canvas{left:0!important;right:auto!important;}"
+    ".slot.canvas:has(#webgl-canvas) > canvas:not(#webgl-canvas){display:none!important;}",
+    "canvas#webgl-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;left:0!important;right:auto!important;}"
   ].join("");
   if (styleEl.textContent !== cssText) {
     styleEl.textContent = cssText;
@@ -290,7 +292,8 @@ function playRamsesAnimation(preferredNames, options = {}) {
   const candidates = Array.isArray(preferredNames) ? preferredNames : [preferredNames];
   targetIds.forEach((id) => {
     const mv = document.getElementById(id);
-    if (!mv) return;
+    if (!mv || mv.hasAttribute("hidden") || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
+    if (!mv.getAttribute("src")) return;
     const avail = Array.isArray(mv.availableAnimations) ? mv.availableAnimations : [];
     let chosen = null;
     if (avail.length > 0) {
@@ -330,8 +333,8 @@ function enforceLockedNoZoomNoAutoRotate(mv, isLive = false) {
 }
 
 function resumeModelViewerAnimation(mv, isLive = false) {
-  if (!mv || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
-  if (!mv.loaded) return;
+  if (!mv || mv.hasAttribute("hidden") || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
+  if (!mv.loaded || !mv.getAttribute("src")) return;
   const curName = mv.getAttribute("animation-name") || "Idle_Normal";
   const avail = Array.isArray(mv.availableAnimations) ? mv.availableAnimations : [];
   const chosen = avail.includes(curName)
@@ -379,12 +382,16 @@ function setupModelViewerStage() {
           mv.dataset.initialFramed = "1";
           if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
         }
-        playRamsesAnimation(
-          isLive
-            ? ["Idle_Normal", "Idle", "Listen_Attentive"]
-            : ["Idle_Normal", "Idle", "Idle_Relaxed"],
-          { loop: true, targetIds: [id] }
-        );
+        if (!mv.classList.contains("hidden") && !mv.classList.contains("live-suspended")) {
+          playRamsesAnimation(
+            isLive
+              ? ["Idle_Normal", "Idle", "Listen_Attentive"]
+              : ["Idle_Normal", "Idle", "Idle_Relaxed"],
+            { loop: true, targetIds: [id] }
+          );
+        } else if (typeof mv.pause === "function") {
+          try { mv.pause(); } catch {}
+        }
         if (typeof window.__refreshDesktopDrawer === "function") {
           window.__refreshDesktopDrawer();
         }
@@ -422,22 +429,28 @@ function setupModelViewerStage() {
       });
     }
 
-    if (!isLive && typeof customElements !== "undefined" && typeof customElements.whenDefined === "function" && !mv.dataset.upgradeHooked) {
+    if (!isLive && !mv.classList.contains("hidden") && typeof customElements !== "undefined" && typeof customElements.whenDefined === "function" && !mv.dataset.upgradeHooked) {
       mv.dataset.upgradeHooked = "1";
       customElements.whenDefined("model-viewer").then(async () => {
         const asyncUrl = await resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH);
         requestAnimationFrame(() => {
           enforceLockedNoZoomNoAutoRotate(mv, false);
-          wakeModelViewer(mv, asyncUrl, !mv.loaded);
+          if (!mv.getAttribute("src")) {
+            wakeModelViewer(mv, asyncUrl, false);
+          } else if (asyncUrl !== mv.getAttribute("src") && asyncUrl !== SOLE_RAMSES_MODEL_PATH) {
+            wakeModelViewer(mv, asyncUrl, false);
+          }
           resumeModelViewerAnimation(mv, false);
         });
       }).catch(() => {});
     }
   });
 
-  resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH).then((url) => {
-    assignToPrimaryViewer(url);
-  }).catch(() => {});
+  if (hasEmbeddedGlbPayload()) {
+    resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH).then((url) => {
+      assignToPrimaryViewer(url);
+    }).catch(() => {});
+  }
 
   if (typeof window !== "undefined" && !window.__ramsesAnimWatchdog) {
     window.__ramsesAnimWatchdog = setInterval(() => {
@@ -1235,38 +1248,92 @@ function redactApiKey(text) {
 
 const deadGeminiModels = new Set();
 let verifiedFastGeminiModel = "";
+const discoveredModelsByKeySuffix = new Map();
 
 function sanitizeErrorSnippet(raw) {
-  return redactApiKey(String(raw || ""))
+  const txt = String(raw || "").trim();
+  if (txt.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(txt);
+      if (parsed?.error?.message) {
+        return redactApiKey(String(parsed.error.message))
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 180);
+      }
+    } catch {}
+  }
+  return redactApiKey(txt)
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 140);
+    .slice(0, 160);
 }
 
 function mapUiModelToApiCandidates(modelId, isLiveVoice = false) {
   if (isLiveVoice) {
-    return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+    return [
+      "gemini-3.1-flash-lite-preview",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash",
+      "gemini-flash-lite-latest",
+      "gemini-flash-latest"
+    ];
   }
   switch (modelId) {
     case "gemini-4-hydrogen":
     case "gemini-3.8-flash":
-      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"];
+      return [
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-flash-latest",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-pro-latest"
+      ];
     case "gemini-3.1-flash-lite":
-      return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+      return [
+        "gemini-3.1-flash-lite-preview",
+        "gemini-3-flash-preview",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-flash-latest"
+      ];
     case "gemini-2.5-pro":
-      return ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+      return [
+        "gemini-2.5-pro",
+        "gemini-pro-latest",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+        "gemini-flash-latest"
+      ];
     case "gemini-2.5-flash":
     case "gemini-2.0-flash":
     default:
-      return ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+      return [
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-flash-latest",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-pro"
+      ];
   }
 }
 
-function resolveDirectGeminiModels(modelId, isLiveVoice = false) {
+function resolveDirectGeminiModels(modelId, isLiveVoice = false, apiKey = "") {
   const candidates = [];
   if (verifiedFastGeminiModel && !deadGeminiModels.has(verifiedFastGeminiModel)) {
     candidates.push(verifiedFastGeminiModel);
+  }
+  const keyTag = apiKey ? apiKey.slice(-8) : "";
+  const discovered = keyTag ? discoveredModelsByKeySuffix.get(keyTag) : null;
+  if (Array.isArray(discovered) && discovered.length > 0) {
+    candidates.push(...discovered);
   }
   candidates.push(...mapUiModelToApiCandidates(modelId, isLiveVoice));
   const unique = candidates.filter((v, i, a) => v && a.indexOf(v) === i);
@@ -1274,6 +1341,70 @@ function resolveDirectGeminiModels(modelId, isLiveVoice = false) {
   if (alive.length > 0) return alive;
   deadGeminiModels.clear();
   return unique;
+}
+
+async function discoverActiveGeminiModels(apiKey, signal = null) {
+  if (!apiKey) return [];
+  const keyTag = apiKey.slice(-8);
+  const cached = discoveredModelsByKeySuffix.get(keyTag);
+  if (Array.isArray(cached) && cached.length > 0) return cached;
+
+  try {
+    const ctrl = new AbortController();
+    const onAbort = () => ctrl.abort();
+    if (signal) {
+      if (signal.aborted) return [];
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+    const t = setTimeout(() => ctrl.abort(), 9000);
+    let res;
+    try {
+      res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
+        method: "GET",
+        cache: "no-store",
+        headers: { "x-goog-api-key": apiKey },
+        signal: ctrl.signal
+      });
+    } finally {
+      clearTimeout(t);
+      if (signal) signal.removeEventListener("abort", onAbort);
+    }
+    if (!res?.ok) return [];
+    const data = await res.json().catch(() => null);
+    const list = Array.isArray(data?.models) ? data.models : [];
+    const scoreModel = (id) => {
+      if (id === "gemini-3-flash-preview") return 100;
+      if (id === "gemini-3.1-flash-lite-preview") return 98;
+      if (id === "gemini-flash-latest") return 95;
+      if (id.startsWith("gemini-4")) return 92;
+      if (id.startsWith("gemini-3") && id.includes("flash")) return 90;
+      if (id === "gemini-2.5-flash") return 85;
+      if (id === "gemini-2.5-flash-lite") return 82;
+      if (id === "gemini-flash-lite-latest") return 80;
+      if (id === "gemini-2.5-pro") return 75;
+      if (id.startsWith("gemini-3")) return 70;
+      if (id.includes("flash")) return 65;
+      if (id.includes("pro")) return 55;
+      return 30;
+    };
+    const filtered = list
+      .filter((m) => {
+        const methods = Array.isArray(m?.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        if (!methods.includes("generateContent")) return false;
+        const short = String(m?.name || "").replace(/^models\//, "");
+        if (!short || !short.startsWith("gemini")) return false;
+        if (/(embedding|imagen|veo|tts|audio|live|aqa|robotics|image|computer-use|deep-research|1\.0|1\.5|2\.0)/i.test(short)) return false;
+        return !deadGeminiModels.has(short);
+      })
+      .map((m) => String(m.name).replace(/^models\//, ""))
+      .sort((a, b) => scoreModel(b) - scoreModel(a));
+    if (filtered.length > 0) {
+      discoveredModelsByKeySuffix.set(keyTag, filtered);
+    }
+    return filtered;
+  } catch {
+    return [];
+  }
 }
 
 async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 24000, parentSignal = null) {
@@ -1498,7 +1629,9 @@ async function streamGeminiResponse({
     maxOutputTokens: isDeepResearch ? 6144 : (isLiveVoice ? 420 : 2560)
   };
 
-  const modelsToTry = resolveDirectGeminiModels(state.model, isLiveVoice);
+  const modelsToTry = [...resolveDirectGeminiModels(state.model, isLiveVoice, personalApiKey)];
+  const triedModels = new Set();
+  let discoveredOnce = false;
   let lastErrorMsg = "";
   let sawRateLimit = false;
   let sawTimeout = false;
@@ -1574,7 +1707,17 @@ async function streamGeminiResponse({
     }
     if (res.status === 404) {
       deadGeminiModels.add(targetModel);
+      if (verifiedFastGeminiModel === targetModel) verifiedFastGeminiModel = "";
       lastErrorMsg = rawErr || `Model ${targetModel} not available (404)`;
+      if (!discoveredOnce) {
+        discoveredOnce = true;
+        const freshModels = await discoverActiveGeminiModels(personalApiKey, signal);
+        for (const fm of freshModels) {
+          if (!triedModels.has(fm) && !modelsToTry.includes(fm)) {
+            modelsToTry.push(fm);
+          }
+        }
+      }
       return "retry_model";
     }
     if (res.status === 429) {
@@ -1617,12 +1760,15 @@ async function streamGeminiResponse({
     return null;
   };
 
-  for (const targetModel of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const targetModel = modelsToTry[idx];
+    if (!targetModel || triedModels.has(targetModel)) continue;
+    triedModels.add(targetModel);
     if (signal?.aborted) {
       throw new DOMException("Aborted", "AbortError");
     }
     const genCfg = { ...baseGenConfig };
-    if (targetModel.startsWith("gemini-2.5-flash")) {
+    if (targetModel.startsWith("gemini-2.5") || targetModel.startsWith("gemini-3")) {
       genCfg.thinkingConfig = { thinkingBudget: isDeepResearch ? 512 : 0 };
     }
     const bodyObj = {
@@ -2851,14 +2997,26 @@ function syncModelViewerStageHost() {
 
   const isRamses = state.gem === "RAMSES";
   mv.classList.toggle("hidden", !isRamses);
-  if (geminiWrap) geminiWrap.classList.toggle("hidden", isRamses);
+  mv.toggleAttribute("hidden", !isRamses);
+  if (geminiWrap) {
+    geminiWrap.classList.toggle("hidden", isRamses);
+    geminiWrap.setAttribute("aria-hidden", String(isRamses));
+  }
+
+  if (!isRamses) {
+    if (typeof mv.pause === "function") {
+      try { mv.pause(); } catch {}
+    }
+    ensureModelViewerShadowAlignment(mv);
+    return;
+  }
 
   enforceLockedNoZoomNoAutoRotate(mv, false);
   ensureModelViewerShadowAlignment(mv);
   attachModelViewerResizeObserver(mv);
   if (!mv.getAttribute("src") && !__cachedGlbPromise) {
     setupModelViewerStage();
-  } else if (isRamses) {
+  } else {
     syncModelViewerViewport(mv, !mv.dataset.initialFramed);
     resumeModelViewerAnimation(mv, false);
   }
@@ -3295,21 +3453,30 @@ function closeAllModals(fromPopState = false) {
   overlay.classList.add("hidden");
   document.querySelectorAll(".frosted-modal").forEach((m) => m.classList.add("hidden"));
   const liveMv = document.getElementById("liveRamsesModelViewer");
-  if (liveMv && typeof liveMv.pause === "function") {
-    try { liveMv.pause(); } catch {}
+  if (liveMv) {
+    if (typeof liveMv.pause === "function") {
+      try { liveMv.pause(); } catch {}
+    }
+    if (liveMv.hasAttribute("src")) {
+      liveMv.removeAttribute("src");
+      try { liveMv.src = ""; } catch {}
+    }
+    delete liveMv.dataset.initialFramed;
   }
   const mainMv = document.getElementById("ramsesModelViewer");
   if (mainMv && mainMv.classList.contains("live-suspended")) {
     mainMv.classList.remove("live-suspended");
-    enforceLockedNoZoomNoAutoRotate(mainMv, false);
-    ensureModelViewerShadowAlignment(mainMv);
-    if (state.gem === "RAMSES" && mainMv.loaded) {
-      requestAnimationFrame(() => {
-        playRamsesAnimation(
-          [mainMv.getAttribute("animation-name") || "Idle_Normal", "Idle"],
-          { loop: true, targetIds: ["ramsesModelViewer"] }
-        );
-      });
+    if (state.gem === "RAMSES") {
+      enforceLockedNoZoomNoAutoRotate(mainMv, false);
+      ensureModelViewerShadowAlignment(mainMv);
+      if (mainMv.loaded) {
+        requestAnimationFrame(() => {
+          playRamsesAnimation(
+            [mainMv.getAttribute("animation-name") || "Idle_Normal", "Idle"],
+            { loop: true, targetIds: ["ramsesModelViewer"] }
+          );
+        });
+      }
     }
   }
   if (!fromPopState && wasOpen && history?.state?.ramsesModal && typeof history.back === "function") {
@@ -6098,7 +6265,10 @@ function setAvatarStatus(label) {
 async function registerServiceWorker() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     try {
-      await navigator.serviceWorker.register("./sw.js");
+      const reg = await navigator.serviceWorker.register("./sw.js");
+      if (reg && typeof reg.update === "function") {
+        reg.update().catch(() => {});
+      }
     } catch {}
   }
 }
@@ -6109,11 +6279,14 @@ export const __testHooks = {
   OAUTH_FIREBASE_CONFIG,
   FIRESTORE_DB_ID,
   deadGeminiModels,
+  discoveredModelsByKeySuffix,
   extractGeminiApiKey,
   resolveDirectGeminiModels,
+  discoverActiveGeminiModels,
   consumeSseReader,
   streamGeminiResponse,
   syncModelViewerViewport,
+  syncModelViewerStageHost,
   ensureModelViewerShadowAlignment,
   setupModelViewerStage,
   enforceLockedNoZoomNoAutoRotate,

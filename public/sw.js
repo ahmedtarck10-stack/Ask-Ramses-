@@ -1,11 +1,9 @@
-const CACHE_NAME = "ask-ramses-v20261208";
+const CACHE_NAME = "ask-ramses-v20261209";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./favicon.ico",
   "./manifest.webmanifest",
-  "./styles.css",
-  "./app.js",
   "./icons/icon-192.png",
   "./icons/ramses-avatar.jpg"
 ];
@@ -35,8 +33,9 @@ self.addEventListener("fetch", (event) => {
 
   const accept = req.headers.get("accept") || "";
   const isDocument = req.mode === "navigate" || accept.includes("text/html") || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  const isCodeOrStyle = url.pathname.endsWith(".js") || url.pathname.endsWith(".css");
 
-  if (isDocument) {
+  if (isDocument || isCodeOrStyle) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -46,23 +45,16 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
+        .catch(() =>
+          caches.match(req).then((hit) => hit || (isDocument ? caches.match("./index.html") : Response.error()))
+        )
     );
     return;
   }
 
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) {
-        if (!url.pathname.endsWith(".glb") && !url.pathname.endsWith(".pack")) {
-          fetch(req).then((fresh) => {
-            if (fresh && fresh.ok) {
-              caches.open(CACHE_NAME).then((c) => c.put(req, fresh)).catch(() => {});
-            }
-          }).catch(() => {});
-        }
-        return cached;
-      }
+      if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok && res.status === 200) {
           const copy = res.clone();

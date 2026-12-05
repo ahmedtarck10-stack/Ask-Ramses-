@@ -1,11 +1,9 @@
-const CACHE_NAME = "ask-ramses-v20261208";
+const CACHE_NAME = "ask-ramses-v20261209";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./favicon.ico",
   "./manifest.webmanifest",
-  "./public/styles.css",
-  "./public/app.js",
   "./public/icons/icon-192.png",
   "./public/icons/ramses-avatar.jpg"
 ];
@@ -36,8 +34,10 @@ self.addEventListener("fetch", (event) => {
 
   const accept = req.headers.get("accept") || "";
   const isDocument = req.mode === "navigate" || accept.includes("text/html") || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  const isCodeOrStyle = url.pathname.endsWith(".js") || url.pathname.endsWith(".css");
 
-  if (isDocument) {
+  // Network-first for HTML, JS, and CSS so deployed fixes appear immediately
+  if (isDocument || isCodeOrStyle) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -47,24 +47,17 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
+        .catch(() =>
+          caches.match(req).then((hit) => hit || (isDocument ? caches.match("./index.html") : Response.error()))
+        )
     );
     return;
   }
 
+  // Cache-first for heavy static binary assets (.glb, .pack, icons)
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) {
-        // Stale-while-revalidate for JS/CSS while keeping large .glb/.pack instant
-        if (!url.pathname.endsWith(".glb") && !url.pathname.endsWith(".pack")) {
-          fetch(req).then((fresh) => {
-            if (fresh && fresh.ok) {
-              caches.open(CACHE_NAME).then((c) => c.put(req, fresh)).catch(() => {});
-            }
-          }).catch(() => {});
-        }
-        return cached;
-      }
+      if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok && res.status === 200) {
           const copy = res.clone();
