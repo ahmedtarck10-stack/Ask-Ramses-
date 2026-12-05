@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Person
@@ -46,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -137,6 +139,8 @@ fun AuthSignInDialog(
     onSignInWithApple: (email: String, name: String) -> Unit,
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
+    isSigningIn: Boolean = false,
+    authErrorMessage: String? = null,
     onGoogleSignInClick: () -> Unit = {},
     onAuthorizeOAuthClick: () -> Unit = {},
     onUpdateLocalProfile: (displayName: String, avatarUri: Uri?) -> Unit = { _, _ -> }
@@ -667,9 +671,36 @@ fun AuthSignInDialog(
                         }
                     }
                 } else {
+                    if (!authErrorMessage.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x26EF4444))
+                                .border(1.dp, Color(0x80EF4444), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("google_signin_error_banner"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = authErrorMessage,
+                                fontFamily = AmiriFontFamily,
+                                fontSize = 11.5.sp,
+                                color = primaryText,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
                     Button(
                         onClick = onGoogleSignInClick,
-                        enabled = true,
+                        enabled = !isSigningIn,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -677,17 +708,32 @@ fun AuthSignInDialog(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
-                            contentColor = Color(0xFF1F1F1F)
+                            contentColor = Color(0xFF1F1F1F),
+                            disabledContainerColor = Color.White.copy(alpha = 0.72f),
+                            disabledContentColor = Color(0xFF1F1F1F)
                         )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            GoogleLogo(modifier = Modifier.size(17.dp))
+                            if (isSigningIn) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(17.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFF1F1F1F)
+                                )
+                            } else {
+                                GoogleLogo(modifier = Modifier.size(17.dp))
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isArabic) "تسجيل دخول Google (مزامنة اختيارية)" else "Sign in with Google (Optional Sync)",
+                                text = when {
+                                    isSigningIn && isArabic -> "جاري تسجيل الدخول بـ Google..."
+                                    isSigningIn -> "Signing in with Google..."
+                                    isArabic -> "تسجيل دخول Google (مزامنة اختيارية)"
+                                    else -> "Sign in with Google (Optional Sync)"
+                                },
                                 fontFamily = AmiriFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,

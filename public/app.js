@@ -207,15 +207,12 @@ function ensureModelViewerShadowAlignment(mv) {
   root.appendChild(styleEl);
 }
 
-function syncModelViewerViewport(mv) {
+function syncModelViewerViewport(mv, allowInitialFrame = false) {
   if (!mv) return;
   const runSync = () => {
     ensureModelViewerShadowAlignment(mv);
-    if (typeof window !== "undefined") {
-      try { window.dispatchEvent(new Event("resize")); } catch {}
-    }
-    if (mv.loaded) {
-      if (typeof mv.updateFraming === "function") mv.updateFraming();
+    if (allowInitialFrame && mv.loaded && !mv.dataset.initialFramed) {
+      mv.dataset.initialFramed = "1";
       if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
     }
   };
@@ -231,19 +228,20 @@ function attachModelViewerResizeObserver(mv) {
   mv.dataset.resizeObserved = "1";
   let lastW = 0;
   let lastH = 0;
-  let rafHandle = 0;
+  let debounceTimer = null;
   const ro = new ResizeObserver((entries) => {
+    if (mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
     const rect = entries?.[0]?.contentRect;
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     const w = Math.round(rect.width);
     const h = Math.round(rect.height);
-    if (Math.abs(w - lastW) < 2 && Math.abs(h - lastH) < 2) return;
+    if (lastW > 0 && lastH > 0 && Math.abs(w - lastW) < 24 && Math.abs(h - lastH) < 24) return;
     lastW = w;
     lastH = h;
-    if (rafHandle && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafHandle);
-    rafHandle = requestAnimationFrame(() => {
-      syncModelViewerViewport(mv);
-    });
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      ensureModelViewerShadowAlignment(mv);
+    }, 160);
   });
   ro.observe(mv);
 }
@@ -253,7 +251,8 @@ function wakeModelViewer(mv, resolvedSrc, forceAssign = false) {
   ensureModelViewerShadowAlignment(mv);
   attachModelViewerResizeObserver(mv);
   const isDefined = typeof customElements !== "undefined" && Boolean(customElements.get("model-viewer"));
-  if (isDefined && Object.prototype.hasOwnProperty.call(mv, "src")) {
+  if (isDefined && !mv.dataset.srcCleaned && Object.prototype.hasOwnProperty.call(mv, "src")) {
+    mv.dataset.srcCleaned = "1";
     try { delete mv.src; } catch {}
   }
   if (resolvedSrc) {
@@ -269,7 +268,6 @@ function wakeModelViewer(mv, resolvedSrc, forceAssign = false) {
   if (isDefined && mv.loaded) {
     if (typeof mv.dismissPoster === "function") mv.dismissPoster();
     if (forceAssign) {
-      if (typeof mv.updateFraming === "function") mv.updateFraming();
       if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
     }
   }
@@ -311,10 +309,10 @@ function enforceLockedNoZoomNoAutoRotate(mv, isLive = false) {
   mv.removeAttribute("auto-rotate");
   mv.removeAttribute("auto-rotate-delay");
   mv.removeAttribute("rotation-per-second");
+  mv.removeAttribute("bounds");
   mv.setAttribute("disable-zoom", "");
   mv.setAttribute("disable-pan", "");
   mv.setAttribute("touch-action", "pan-y");
-  mv.setAttribute("bounds", "tight");
   mv.setAttribute("camera-target", "0m 0.925m 0m");
   mv.setAttribute("field-of-view", "24deg");
   mv.setAttribute("min-field-of-view", "24deg");
@@ -370,8 +368,10 @@ function setupModelViewerStage() {
         mv.setAttribute("camera-orbit", isLive ? "0deg 84deg 4.15m" : "0deg 84deg 4.05m");
         ensureModelViewerShadowAlignment(mv);
         if (typeof mv.dismissPoster === "function") mv.dismissPoster();
-        if (typeof mv.updateFraming === "function") mv.updateFraming();
-        if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+        if (!mv.dataset.initialFramed) {
+          mv.dataset.initialFramed = "1";
+          if (typeof mv.jumpCameraToGoal === "function") mv.jumpCameraToGoal();
+        }
         playRamsesAnimation(
           isLive
             ? ["Idle_Normal", "Idle", "Listen_Attentive"]
@@ -437,14 +437,12 @@ function setupModelViewerStage() {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
         const mv = document.getElementById(id);
-        if (!mv || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
+        if (!mv || !mv.loaded || mv.paused !== true || mv.classList.contains("hidden") || mv.classList.contains("live-suspended")) return;
         const rect = typeof mv.getBoundingClientRect === "function" ? mv.getBoundingClientRect() : null;
         if (rect && (rect.width <= 0 || rect.height <= 0)) return;
-        if (mv.loaded && mv.paused) {
-          resumeModelViewerAnimation(mv, id === "liveRamsesModelViewer");
-        }
+        resumeModelViewerAnimation(mv, id === "liveRamsesModelViewer");
       });
-    }, 2200);
+    }, 2500);
   }
   if (typeof document !== "undefined" && !document.body?.dataset?.ramsesVisBound) {
     if (document.body) document.body.dataset.ramsesVisBound = "1";
@@ -1256,14 +1254,47 @@ function resolveDirectGeminiModels(modelId, isLiveVoice = false) {
     candidates.push(verifiedFastGeminiModel);
   }
   candidates.push(...mapUiModelToApiCandidates(modelId, isLiveVoice));
-  return candidates.filter((v, i, a) => v && !deadGeminiModels.has(v) && a.indexOf(v) === i);
+  const unique = candidates.filter((v, i, a) => v && a.indexOf(v) === i);
+  const alive = unique.filter((v) => !deadGeminiModels.has(v));
+  if (alive.length > 0) return alive;
+  deadGeminiModels.clear();
+  return unique;
 }
 
-async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 30000, parentSignal = null) {
+async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 24000, parentSignal = null) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let accumulated = "";
   let buffer = "";
+  let inlineErrorMsg = "";
+  let finishReason = "";
+
+  const processLine = (rawLine) => {
+    const trimmed = String(rawLine || "").trim();
+    if (!trimmed || !trimmed.startsWith("data:")) return;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    try {
+      const parsed = JSON.parse(payload);
+      if (parsed?.error?.message) {
+        inlineErrorMsg = sanitizeErrorSnippet(parsed.error.message);
+        return;
+      }
+      if (parsed?.promptFeedback?.blockReason) {
+        finishReason = String(parsed.promptFeedback.blockReason);
+      }
+      const cand = parsed?.candidates?.[0];
+      if (cand?.finishReason) finishReason = String(cand.finishReason);
+      const parts = cand?.content?.parts || [];
+      for (const p of parts) {
+        if (p?.thought) continue;
+        if (p?.text) {
+          accumulated += p.text;
+          onChunk(accumulated);
+        }
+      }
+    } catch {}
+  };
 
   const readWithTimeout = () => {
     if (!chunkTimeoutMs) return reader.read();
@@ -1311,29 +1342,34 @@ async function consumeSseReader(res, onChunk, isAr, chunkTimeoutMs = 30000, pare
 
   while (true) {
     const { value, done } = await readWithTimeout();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        for (const tailLine of buffer.split(/\r?\n/)) {
+          processLine(tailLine);
+        }
+      }
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
+    const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() || "";
 
     for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        const parsed = JSON.parse(payload);
-        const parts = parsed?.candidates?.[0]?.content?.parts || [];
-        for (const p of parts) {
-          if (p?.thought) continue;
-          if (p?.text) {
-            accumulated += p.text;
-            onChunk(accumulated);
-          }
-        }
-      } catch {}
+      processLine(line);
     }
   }
   if (!accumulated.trim()) {
+    if (inlineErrorMsg) {
+      throw new Error(`GEMINI_INLINE_ERROR:${inlineErrorMsg}`);
+    }
+    if (finishReason === "SAFETY" || finishReason === "RECITATION" || finishReason === "PROHIBITED_CONTENT") {
+      throw new Error(
+        isAr
+          ? `تم حجب الرد مؤقتاً بواسطة سياسة الأمان (${finishReason}). أعد صياغة السؤال.`
+          : `Response blocked by safety policy (${finishReason}). Please rephrase.`
+      );
+    }
     throw new Error("EMPTY_SSE_STREAM");
   }
   return accumulated;
@@ -1450,9 +1486,11 @@ async function streamGeminiResponse({
   const modelsToTry = resolveDirectGeminiModels(state.model, isLiveVoice);
   let lastErrorMsg = "";
   let sawRateLimit = false;
+  let sawTimeout = false;
+  let sawNetworkUnreachable = false;
   let sawServerIssue = false;
-  const firstByteTimeoutMs = isLiveVoice ? 8500 : 28000;
-  const chunkTimeoutMs = isLiveVoice ? 12000 : 35000;
+  const firstByteTimeoutMs = isLiveVoice ? 9000 : (isDeepResearch ? 26000 : 14000);
+  const chunkTimeoutMs = isLiveVoice ? 12000 : 24000;
 
   const delayMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1521,6 +1559,7 @@ async function streamGeminiResponse({
     }
     if (res.status === 404) {
       deadGeminiModels.add(targetModel);
+      lastErrorMsg = rawErr || `Model ${targetModel} not available (404)`;
       return "retry_model";
     }
     if (res.status === 429) {
@@ -1533,8 +1572,8 @@ async function streamGeminiResponse({
     if (res.status >= 500) {
       sawServerIssue = true;
       lastErrorMsg = isAr
-        ? "واجهة الخادم تمر بازدحام مؤقت في الشبكة. أعد الإرسال بعد لحظة."
-        : "Temporary server/network hiccup. Please retry in a moment.";
+        ? "خادم Gemini مزدحم مؤقتاً (5xx)، حاول مرة أخرى بعد لحظة."
+        : "Gemini service temporarily busy (5xx). Please retry in a moment.";
       return "fallback_non_stream";
     }
     lastErrorMsg = rawErr || `Error ${res.status}`;
@@ -1543,27 +1582,23 @@ async function streamGeminiResponse({
 
   const tryNonStreamingGenerate = async (targetModel, bodyObj) => {
     const nonStreamEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent`;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      if (attempt > 0) await delayMs(350);
-      let res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
-      if (res.status === 400 && bodyObj.generationConfig.thinkingConfig) {
-        delete bodyObj.generationConfig.thinkingConfig;
-        res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
-      }
-      if (res.ok) {
-        const json = await res.json();
-        const text = extractTextFromGenerateJson(json);
-        if (text) {
-          onChunk(text);
-          verifiedFastGeminiModel = targetModel;
-          return text;
-        }
-        return null;
-      }
-      const action = await inspectHttpFailure(res, targetModel);
-      if (action === "retry_model") return null;
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    let res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
+    if (res.status === 400 && bodyObj.generationConfig.thinkingConfig) {
+      delete bodyObj.generationConfig.thinkingConfig;
+      res = await postGeminiWithTimeout(nonStreamEndpoint, bodyObj);
     }
+    if (res.ok) {
+      const json = await res.json();
+      const text = extractTextFromGenerateJson(json);
+      if (text) {
+        onChunk(text);
+        verifiedFastGeminiModel = targetModel;
+        return text;
+      }
+      return null;
+    }
+    await inspectHttpFailure(res, targetModel);
     return null;
   };
 
@@ -1572,8 +1607,8 @@ async function streamGeminiResponse({
       throw new DOMException("Aborted", "AbortError");
     }
     const genCfg = { ...baseGenConfig };
-    if (isLiveVoice && targetModel.startsWith("gemini-2.5-flash")) {
-      genCfg.thinkingConfig = { thinkingBudget: 0 };
+    if (targetModel.startsWith("gemini-2.5-flash")) {
+      genCfg.thinkingConfig = { thinkingBudget: isDeepResearch ? 512 : 0 };
     }
     const bodyObj = {
       systemInstruction: { parts: [{ text: sysInstruction }] },
@@ -1594,10 +1629,19 @@ async function streamGeminiResponse({
         verifiedFastGeminiModel = targetModel;
         return text;
       }
+      if (res.ok && !res.body) {
+        const json = await res.json().catch(() => null);
+        const directText = json ? extractTextFromGenerateJson(json) : "";
+        if (directText) {
+          onChunk(directText);
+          verifiedFastGeminiModel = targetModel;
+          return directText;
+        }
+      }
 
       const action = await inspectHttpFailure(res, targetModel);
       if (action === "fallback_non_stream") {
-        await delayMs(200);
+        await delayMs(150);
         const nonStreamText = await tryNonStreamingGenerate(targetModel, bodyObj);
         if (nonStreamText) return nonStreamText;
       }
@@ -1606,14 +1650,29 @@ async function streamGeminiResponse({
         throw stepErr;
       }
       const msg = String(stepErr?.message || "");
-      if (
-        msg === "REQUEST_TIMEOUT" ||
-        msg === "STREAM_CHUNK_TIMEOUT" ||
-        msg === "EMPTY_SSE_STREAM" ||
-        stepErr instanceof TypeError
-      ) {
+      if (msg.startsWith("GEMINI_INLINE_ERROR:")) {
+        lastErrorMsg = msg.replace("GEMINI_INLINE_ERROR:", "");
+        continue;
+      }
+      if (msg === "REQUEST_TIMEOUT" || msg === "STREAM_CHUNK_TIMEOUT") {
+        sawTimeout = true;
+        if (msg === "STREAM_CHUNK_TIMEOUT") {
+          try {
+            const nonStreamText = await tryNonStreamingGenerate(targetModel, bodyObj);
+            if (nonStreamText) return nonStreamText;
+          } catch (fallbackErr) {
+            if (fallbackErr?.fatalAuth || signal?.aborted || fallbackErr?.name === "AbortError") {
+              throw fallbackErr;
+            }
+          }
+        }
+        lastErrorMsg = isAr
+          ? "انتهت مهلة انتظار الرد من Gemini API، تحقق من سرعة الاتصال وأعد المحاولة."
+          : "Gemini API request timed out. Check connection speed and retry.";
+        continue;
+      }
+      if (msg === "EMPTY_SSE_STREAM") {
         try {
-          await delayMs(200);
           const nonStreamText = await tryNonStreamingGenerate(targetModel, bodyObj);
           if (nonStreamText) return nonStreamText;
         } catch (fallbackErr) {
@@ -1622,19 +1681,29 @@ async function streamGeminiResponse({
           }
         }
         sawServerIssue = true;
+        continue;
+      }
+      if (stepErr instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+        sawNetworkUnreachable = true;
         lastErrorMsg = isAr
-          ? "انتهت مهلة انتظار الخادم أو تعذر البث المباشر، جرّب مجدداً."
-          : "Server response timed out, please retry.";
+          ? "تعذر الاتصال بخدمة Gemini API — تأكد من الإنترنت أو عدم حظر generativelanguage.googleapis.com."
+          : "Network connection to Gemini API failed — check internet or content blockers.";
         continue;
       }
       throw stepErr;
     }
   }
 
-  if (sawRateLimit || sawServerIssue) {
+  if (lastErrorMsg) {
     throw new Error(lastErrorMsg);
   }
-  throw new Error(lastErrorMsg || (isAr ? "تعذر الوصول إلى خدمة Gemini API حالياً، جرّب مجدداً." : "Unable to reach Gemini API right now. Please retry."));
+  if (sawTimeout) {
+    throw new Error(isAr ? "انتهت مهلة انتظار الرد من Gemini API، جرّب مجدداً." : "Gemini API request timed out. Please retry.");
+  }
+  if (sawNetworkUnreachable || sawRateLimit || sawServerIssue) {
+    throw new Error(isAr ? "تعذر الوصول إلى خدمة Gemini API حالياً، جرّب مجدداً." : "Unable to reach Gemini API right now. Please retry.");
+  }
+  throw new Error(isAr ? "تعذر الوصول إلى خدمة Gemini API حالياً، جرّب مجدداً." : "Unable to reach Gemini API right now. Please retry.");
 }
 
 function buildOfflineBookSynthesis(prompt, bookHits, isDeepResearch, isAr) {
@@ -2314,55 +2383,103 @@ function speakText(text, options = {}) {
 // =========================================================================
 // Personal Google AI Studio API Key (1.5M/day) & Optional Cloud History Sync
 // =========================================================================
-async function initFirebaseWebOptional() {
-  try {
-    const [{ initializeApp, getApps }, authMod, fsMod] = await Promise.all([
-      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
-      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
-    ]);
+let __firebaseInitPromise = null;
 
-    const existingApps = typeof getApps === "function" ? getApps() : [];
-    const firebaseApp = existingApps.length ? existingApps[0] : initializeApp(FIREBASE_CONFIG);
+function initFirebaseWebOptional() {
+  if (__firebaseInitPromise) return __firebaseInitPromise;
+  __firebaseInitPromise = (async () => {
+    try {
+      const [{ initializeApp, getApps }, authMod, fsMod] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
+      ]);
 
-    const auth = authMod.getAuth(firebaseApp);
-    const db = fsMod.getFirestore(firebaseApp, FIRESTORE_DB_ID);
-    state.firebaseHandles = { auth, authMod, db, fsMod };
+      const existingApps = typeof getApps === "function" ? getApps() : [];
+      const primaryApp = existingApps.find((a) => a.name === "[DEFAULT]") || initializeApp(FIREBASE_CONFIG);
+      const webApp = existingApps.find((a) => a.name === "oauthWeb") || initializeApp(OAUTH_FIREBASE_CONFIG, "oauthWeb");
 
-    authMod.getRedirectResult(auth)
-      .then((res) => {
-        if (res?.user) {
-          const isAr = state.lang === "ar";
-          showDynamicIsland(
-            "☁️ Cloud Sync",
-            isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
-          );
-        }
-      })
-      .catch((err) => {
-        if (err?.code && err.code !== "auth/null-user") {
-          console.warn("Firebase redirect result warning:", err.code, err.message);
-        }
-      });
+      const primaryAuth = authMod.getAuth(primaryApp);
+      const webAuth = authMod.getAuth(webApp);
+      const primaryDb = fsMod.getFirestore(primaryApp, FIRESTORE_DB_ID);
+      const webDb = fsMod.getFirestore(webApp);
 
-    authMod.onAuthStateChanged(auth, async (user) => {
-      state.firebaseUser = user || null;
-      renderAuthStatus();
-      renderWebWidgetsHub();
-      if (user) {
-        await upsertUserProfileToFirebase(user);
-        await pullFirestoreSessions(user.uid);
-        for (const s of state.sessions.slice(0, 6)) {
-          if ((state.messagesBySession[s.id] || []).length > 0) {
-            await persistSessionSnapshotToFirebase(s.id);
+      const host = typeof window !== "undefined" ? (window.location?.hostname || "").toLowerCase() : "";
+      const preferPrimary = host.startsWith(FIREBASE_CONFIG.projectId);
+      const activeAuth = preferPrimary ? primaryAuth : webAuth;
+
+      state.firebaseHandles = {
+        auth: activeAuth,
+        primaryAuth,
+        webAuth,
+        authMod,
+        db: preferPrimary ? primaryDb : webDb,
+        primaryDb,
+        webDb,
+        fsMod
+      };
+
+      const handleRedirectFor = (authInst, targetDb) => {
+        authMod.getRedirectResult(authInst)
+          .then((res) => {
+            if (res?.user) {
+              state.firebaseUser = res.user;
+              state.firebaseHandles.auth = authInst;
+              state.firebaseHandles.db = targetDb;
+              const isAr = state.lang === "ar";
+              renderAuthStatus();
+              renderWebWidgetsHub();
+              showDynamicIsland(
+                "☁️ Cloud Sync",
+                isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
+              );
+            }
+          })
+          .catch((err) => {
+            if (err?.code && err.code !== "auth/null-user") {
+              console.warn("Firebase redirect result warning:", err.code, err.message);
+            }
+          });
+      };
+      handleRedirectFor(webAuth, webDb);
+      handleRedirectFor(primaryAuth, primaryDb);
+
+      const bindAuthObserver = (authInst, targetDb) => {
+        authMod.onAuthStateChanged(authInst, async (user) => {
+          if (user) {
+            state.firebaseUser = user;
+            if (state.firebaseHandles) {
+              state.firebaseHandles.auth = authInst;
+              state.firebaseHandles.db = targetDb;
+            }
+            renderAuthStatus();
+            renderWebWidgetsHub();
+            await upsertUserProfileToFirebase(user);
+            await pullFirestoreSessions(user.uid);
+            for (const s of state.sessions.slice(0, 6)) {
+              if ((state.messagesBySession[s.id] || []).length > 0) {
+                await persistSessionSnapshotToFirebase(s.id);
+              }
+            }
+          } else if (state.firebaseHandles?.auth === authInst) {
+            state.firebaseUser = null;
+            renderAuthStatus();
+            renderWebWidgetsHub();
           }
-        }
-      }
-    });
-    renderAuthStatus();
-  } catch (e) {
-    console.warn("Firebase Web SDK offline fallback:", e);
-  }
+        });
+      };
+      bindAuthObserver(webAuth, webDb);
+      bindAuthObserver(primaryAuth, primaryDb);
+
+      renderAuthStatus();
+      return state.firebaseHandles;
+    } catch (e) {
+      console.warn("Firebase Web SDK offline fallback:", e);
+      __firebaseInitPromise = null;
+      return null;
+    }
+  })();
+  return __firebaseInitPromise;
 }
 
 async function replayPendingGuestPromptIfAny() {
@@ -2443,57 +2560,120 @@ async function autoPastePersonalApiKeyFromClipboard() {
 
 async function signInWithGoogleWeb() {
   const isAr = state.lang === "ar";
-  if (!state.firebaseHandles?.auth || !state.firebaseHandles?.authMod) {
+  if (typeof window !== "undefined" && window.location?.protocol === "file:") {
     showDynamicIsland(
       "⚠️ Cloud Sync",
-      isAr ? "خدمة مزامنة Google غير متاحة حالياً" : "Google cloud sync unavailable offline"
+      isAr
+        ? "تسجيل دخول Google يتطلب فتح الموقع عبر HTTPS (وليس ملف file:// محلي). يمكنك استخدام مفتاح Google AI Studio مباشرة."
+        : "Google Sign-In requires HTTPS/HTTP origin (not file://). You can still paste your AI Studio key directly."
     );
     return;
   }
-  const { auth, authMod } = state.firebaseHandles;
-  const provider = new authMod.GoogleAuthProvider();
-  provider.addScope("email");
-  provider.addScope("profile");
-  provider.setCustomParameters({ prompt: "select_account" });
-  try {
-    await authMod.signInWithPopup(auth, provider);
-    renderAuthStatus();
-    renderWebWidgetsHub();
+
+  let handles = state.firebaseHandles;
+  if (!handles) {
+    handles = await initFirebaseWebOptional();
+  }
+  if (!handles?.authMod || (!handles?.webAuth && !handles?.primaryAuth && !handles?.auth)) {
     showDynamicIsland(
-      "☁️ Cloud Sync",
-      isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
+      "⚠️ Cloud Sync",
+      isAr ? "خدمة مزامنة Google غير متاحة حالياً — تحقق من الاتصال بالإنترنت." : "Google cloud sync unavailable offline."
     );
-  } catch (e) {
-    const code = e?.code || "";
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-      return;
-    }
-    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-      try {
-        await authMod.signInWithRedirect(auth, provider);
-        return;
-      } catch (redirErr) {
-        showDynamicIsland("⚠️ Cloud Sync", redactApiKey(redirErr?.message || "Google redirect sign-in failed"));
-        return;
-      }
-    }
-    if (code === "auth/unauthorized-domain") {
-      const host = typeof window !== "undefined" ? window.location.hostname : "current domain";
+    return;
+  }
+
+  const { authMod } = handles;
+  const authQueue = [];
+  if (handles.webAuth) authQueue.push({ auth: handles.webAuth, db: handles.webDb, projectId: OAUTH_FIREBASE_CONFIG.projectId });
+  if (handles.primaryAuth) authQueue.push({ auth: handles.primaryAuth, db: handles.primaryDb, projectId: FIREBASE_CONFIG.projectId });
+  if (authQueue.length === 0 && handles.auth) {
+    authQueue.push({ auth: handles.auth, db: handles.db, projectId: FIREBASE_CONFIG.projectId });
+  }
+
+  const createProvider = () => {
+    const provider = new authMod.GoogleAuthProvider();
+    provider.addScope("email");
+    provider.addScope("profile");
+    provider.setCustomParameters({ prompt: "select_account" });
+    return provider;
+  };
+
+  let lastErr = null;
+  let lastProject = FIREBASE_CONFIG.projectId;
+  for (const target of authQueue) {
+    lastProject = target.projectId;
+    const provider = createProvider();
+    try {
+      const cred = await authMod.signInWithPopup(target.auth, provider);
+      handles.auth = target.auth;
+      handles.db = target.db || handles.db;
+      if (cred?.user) state.firebaseUser = cred.user;
+      renderAuthStatus();
+      renderWebWidgetsHub();
       showDynamicIsland(
-        "⚠️ Cloud Sync",
-        isAr
-          ? `النطاق (${host}) غير مضاف في Authorized Domains بمشروع Firebase (${FIREBASE_CONFIG.projectId}).`
-          : `Domain (${host}) is not in Firebase Authorized Domains (${FIREBASE_CONFIG.projectId}).`
+        "☁️ Cloud Sync",
+        isAr ? "تم تسجيل الدخول بحساب Google لمزامنة المحادثات" : "Signed in with Google for cloud history sync"
       );
       return;
+    } catch (e) {
+      lastErr = e;
+      const code = e?.code || "";
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        return;
+      }
+      if (code === "auth/popup-blocked") {
+        try {
+          await authMod.signInWithRedirect(target.auth, provider);
+          return;
+        } catch (redirErr) {
+          lastErr = redirErr;
+        }
+      }
+      const canTryNextProject =
+        code === "auth/unauthorized-domain" ||
+        code === "auth/configuration-not-found" ||
+        code === "auth/operation-not-allowed" ||
+        code === "auth/invalid-api-key" ||
+        code === "auth/api-key-not-valid" ||
+        code === "auth/internal-error" ||
+        code === "auth/operation-not-supported-in-this-environment";
+      if (!canTryNextProject) {
+        break;
+      }
     }
-    showDynamicIsland("⚠️ Cloud Sync", redactApiKey(e?.message || "Google sign-in failed"));
   }
+
+  const finalCode = lastErr?.code || "";
+  if (finalCode === "auth/unauthorized-domain") {
+    const host = typeof window !== "undefined" ? window.location.hostname : "current domain";
+    showDynamicIsland(
+      "⚠️ Cloud Sync",
+      isAr
+        ? `النطاق (${host}) غير مضاف في Authorized Domains بمشروع Firebase (${lastProject}).`
+        : `Domain (${host}) is not in Firebase Authorized Domains (${lastProject}).`
+    );
+    return;
+  }
+  if (finalCode === "auth/operation-not-supported-in-this-environment") {
+    showDynamicIsland(
+      "⚠️ Cloud Sync",
+      isAr
+        ? "المتصفح أو وضع التشغيل الحالي لا يدعم نافذة تسجيل دخول Google؛ افتح الرابط في Chrome أو Safari عبر HTTPS."
+        : "This browser/context blocks Google OAuth popups; open via HTTPS in Chrome or Safari."
+    );
+    return;
+  }
+  showDynamicIsland("⚠️ Cloud Sync", redactApiKey(lastErr?.message || "Google sign-in failed"));
 }
 
 async function signOutWeb() {
-  if (state.firebaseHandles?.auth && state.firebaseHandles?.authMod) {
-    await state.firebaseHandles.authMod.signOut(state.firebaseHandles.auth).catch(() => {});
+  if (state.firebaseHandles?.authMod) {
+    const { authMod, primaryAuth, webAuth, auth } = state.firebaseHandles;
+    await Promise.allSettled([
+      auth ? authMod.signOut(auth) : Promise.resolve(),
+      primaryAuth ? authMod.signOut(primaryAuth) : Promise.resolve(),
+      webAuth ? authMod.signOut(webAuth) : Promise.resolve()
+    ]);
   }
   state.firebaseUser = null;
   renderAuthStatus();
@@ -2656,7 +2836,7 @@ function syncModelViewerStageHost() {
   if (!mv.getAttribute("src") && !__cachedGlbPromise) {
     setupModelViewerStage();
   } else if (isRamses) {
-    syncModelViewerViewport(mv);
+    syncModelViewerViewport(mv, !mv.dataset.initialFramed);
     resumeModelViewerAnimation(mv, false);
   }
 }
@@ -3095,7 +3275,6 @@ function closeAllModals(fromPopState = false) {
     ensureModelViewerShadowAlignment(mainMv);
     if (state.gem === "RAMSES" && mainMv.loaded) {
       requestAnimationFrame(() => {
-        if (typeof mainMv.updateFraming === "function") mainMv.updateFraming();
         playRamsesAnimation(
           [mainMv.getAttribute("animation-name") || "Idle_Normal", "Idle"],
           { loop: true, targetIds: ["ramsesModelViewer"] }
@@ -5857,6 +6036,7 @@ function bindUI() {
     e.target.value = "";
   });
 
+  let resizeDebounceTimer = null;
   window.addEventListener("resize", () => {
     if (window.innerWidth >= 960) {
       desktopWorkspace?.classList.remove("mobile-cc-open");
@@ -5867,7 +6047,13 @@ function bindUI() {
       desktopWorkspace.classList.remove("sidebar-expanded");
       desktopWorkspace.style.gridTemplateColumns = "";
     }
-    syncModelViewerStageHost();
+    if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+    resizeDebounceTimer = setTimeout(() => {
+      const mv = document.getElementById("ramsesModelViewer");
+      if (mv && state.gem === "RAMSES" && !mv.classList.contains("hidden")) {
+        ensureModelViewerShadowAlignment(mv);
+      }
+    }, 180);
   });
   syncModelViewerStageHost();
 }
@@ -5887,8 +6073,25 @@ async function registerServiceWorker() {
   }
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
+export const __testHooks = {
+  state,
+  FIREBASE_CONFIG,
+  OAUTH_FIREBASE_CONFIG,
+  FIRESTORE_DB_ID,
+  deadGeminiModels,
+  extractGeminiApiKey,
+  resolveDirectGeminiModels,
+  consumeSseReader,
+  streamGeminiResponse,
+  syncModelViewerViewport,
+  enforceLockedNoZoomNoAutoRotate,
+  signInWithGoogleWeb
+};
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 }

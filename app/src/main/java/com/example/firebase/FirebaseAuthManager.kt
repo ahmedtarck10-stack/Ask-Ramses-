@@ -89,14 +89,14 @@ class FirebaseAuthManager(private val context: Context) {
         _oauthAccessToken.value = token?.trim()?.takeIf { it.isNotBlank() }
     }
 
-    private fun resolveWebClientId(activity: Activity): String {
-        val webClientIdResId = activity.resources.getIdentifier(
+    internal fun resolveWebClientId(targetContext: Context): String {
+        val webClientIdResId = targetContext.resources.getIdentifier(
             "default_web_client_id",
             "string",
-            activity.packageName
+            targetContext.packageName
         )
         if (webClientIdResId != 0) {
-            val resolved = runCatching { activity.getString(webClientIdResId) }
+            val resolved = runCatching { targetContext.getString(webClientIdResId) }
                 .getOrNull()
                 ?.trim()
                 .orEmpty()

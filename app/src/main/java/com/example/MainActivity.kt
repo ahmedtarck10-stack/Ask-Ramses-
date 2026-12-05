@@ -1,6 +1,9 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -327,9 +330,12 @@ fun RamsesApp(
 
     var inputText by remember { mutableStateOf("") }
     var showAuthDialog by remember { mutableStateOf(false) }
+    var isGoogleSigningIn by remember { mutableStateOf(false) }
+    var googleSignInError by remember { mutableStateOf<String?>(null) }
     var showRagDialog by remember { mutableStateOf(false) }
 
     fun triggerOneTapGoogleOAuth() {
+        googleSignInError = null
         showAuthDialog = true
     }
 
@@ -1730,15 +1736,36 @@ fun RamsesApp(
                     onSignInWithApple = { email, name ->
                         viewModel.signInWithApple(email, name)
                     },
-                    onSignOut = { viewModel.signOut() },
-                    onDismiss = { showAuthDialog = false },
+                    isSigningIn = isGoogleSigningIn,
+                    authErrorMessage = googleSignInError,
+                    onSignOut = {
+                        googleSignInError = null
+                        viewModel.signOut()
+                    },
+                    onDismiss = {
+                        googleSignInError = null
+                        showAuthDialog = false
+                    },
                     onGoogleSignInClick = {
-                        val act = context as? android.app.Activity
-                        if (act != null) {
+                        if (isGoogleSigningIn) return@AuthSignInDialog
+                        val act = context.findActivity()
+                        if (act == null) {
+                            val err = if (appLanguage == AppLanguage.ARABIC) {
+                                "تعذر العثور على نافذة التطبيق لتسجيل الدخول عبر Google"
+                            } else {
+                                "Unable to resolve host Activity for Google Sign-In"
+                            }
+                            googleSignInError = err
+                            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                        } else {
+                            isGoogleSigningIn = true
+                            googleSignInError = null
                             viewModel.launchGoogleSignIn(
                                 activity = act,
                                 onComplete = { success, errorMsg ->
+                                    isGoogleSigningIn = false
                                     if (success) {
+                                        googleSignInError = null
                                         Toast.makeText(
                                             context,
                                             if (appLanguage == AppLanguage.ARABIC) {
@@ -1749,7 +1776,8 @@ fun RamsesApp(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     } else if (errorMsg != null) {
-                                        Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
+                                        googleSignInError = errorMsg
+                                        Toast.makeText(context, errorMsg, Toast.LENGTH_LONG).show()
                                     }
                                 }
                             )
@@ -2518,6 +2546,12 @@ private fun ConversationRoomHistoryTopBanner(
             )
         }
     }
+}
+
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 

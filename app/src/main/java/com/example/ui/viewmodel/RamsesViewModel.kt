@@ -2452,6 +2452,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
                 val rawMsg = ex?.localizedMessage ?: ex?.message.orEmpty()
                 val lower = rawMsg.lowercase()
                 val isAr = _appLanguage.value == AppLanguage.ARABIC
+                val authErrCode = (ex as? com.google.firebase.auth.FirebaseAuthException)?.errorCode.orEmpty()
                 val msg = when {
                     ex is GetCredentialCancellationException || lower.contains("cancel") -> {
                         if (isAr) "تم إلغاء تسجيل الدخول" else "Sign-in cancelled"
@@ -2463,11 +2464,28 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
                             "No eligible Google account found, or this APK's SHA-1 fingerprint is not registered in Firebase Console."
                         }
                     }
-                    lower.contains("developer_error") || lower.contains("whitelisted") || lower.contains("10:") || lower.contains("sha") || lower.contains("client_id") -> {
+                    ex is androidx.credentials.exceptions.GetCredentialProviderConfigurationException ||
+                        ex is androidx.credentials.exceptions.GetCredentialUnsupportedException ||
+                        lower.contains("provider") && lower.contains("not found") -> {
                         if (isAr) {
-                            "بصمة توقيع التطبيق (SHA-1) غير مطابقة لإعدادات Firebase Auth؛ أضف بصمة SHA-1 في Firebase Console."
+                            "مزود Google Credential Manager غير متاح أو غير مهيأ على هذا الجهاز."
                         } else {
-                            "App signing SHA-1 mismatch in Firebase Console; please add this APK's SHA-1 fingerprint."
+                            "Google Credential Manager provider is unavailable on this device."
+                        }
+                    }
+                    authErrCode == "ERROR_OPERATION_NOT_ALLOWED" -> {
+                        if (isAr) {
+                            "تسجيل دخول Google غير مفعل في مشروع Firebase Authentication."
+                        } else {
+                            "Google Sign-In provider is not enabled in Firebase Authentication."
+                        }
+                    }
+                    authErrCode == "ERROR_INVALID_CREDENTIAL" ||
+                        lower.contains("developer_error") || lower.contains("whitelisted") || lower.contains("10:") || lower.contains("sha") || lower.contains("client_id") -> {
+                        if (isAr) {
+                            "بصمة توقيع التطبيق (SHA-1) أو إعدادات عميل Google غير مطابقة لـ Firebase Console."
+                        } else {
+                            "App signing SHA-1 or OAuth client mismatch in Firebase Console."
                         }
                     }
                     lower.contains("play services") || lower.contains("provider") -> {

@@ -169,4 +169,30 @@ class GeminiOAuthAuthTest {
             vm.geminiLiveClient.stopSession()
         }
     }
+
+    @Test
+    fun `Context findActivity unwraps nested ContextWrapper and returns null for Application`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        assertNull(app.findActivity())
+
+        val controller = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).create()
+        try {
+            val activity = controller.get()
+            val nested = android.content.ContextWrapper(android.content.ContextWrapper(activity))
+            assertEquals(activity, nested.findActivity())
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `FirebaseAuthManager resolveWebClientId resolves google-services default_web_client_id`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val manager = FirebaseAuthManager.getInstance(app)
+        val clientId = manager.resolveWebClientId(app)
+        assertTrue(
+            "Expected default_web_client_id from google-services.json, got '$clientId'",
+            clientId.endsWith(".apps.googleusercontent.com")
+        )
+    }
 }
