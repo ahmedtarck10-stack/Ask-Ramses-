@@ -194,17 +194,25 @@ function ensureModelViewerShadowAlignment(mv) {
   if (!mv) return;
   if (mv.getAttribute("dir") !== "ltr") mv.setAttribute("dir", "ltr");
   const root = mv.shadowRoot;
-  if (!root || root.getElementById("ramsesMvCenterFix")) return;
-  const styleEl = document.createElement("style");
-  styleEl.id = "ramsesMvCenterFix";
-  styleEl.textContent = [
+  if (!root) return;
+  let styleEl = root.getElementById("ramsesMvCenterFix");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "ramsesMvCenterFix";
+    root.appendChild(styleEl);
+  }
+  // Never force canvas { display: block !important } — model-viewer keeps an extra
+  // hidden 2D snapshot canvas alongside #webgl-canvas; forcing display:block paints two models!
+  const cssText = [
     ":host{direction:ltr!important;text-align:center!important;display:block!important;}",
     ".container{width:100%!important;height:100%!important;direction:ltr!important;}",
     ".userInput{width:100%!important;height:100%!important;}",
-    ".slot.canvas{left:0!important;top:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;direction:ltr!important;}",
-    "canvas{display:block!important;width:100%!important;height:100%!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;margin:0!important;object-fit:contain!important;}"
+    ".slot.canvas{direction:ltr!important;}",
+    "canvas.show,canvas#webgl-canvas{left:0!important;right:auto!important;}"
   ].join("");
-  root.appendChild(styleEl);
+  if (styleEl.textContent !== cssText) {
+    styleEl.textContent = cssText;
+  }
 }
 
 function syncModelViewerViewport(mv, allowInitialFrame = false) {
@@ -345,21 +353,20 @@ function resumeModelViewerAnimation(mv, isLive = false) {
 
 function setupModelViewerStage() {
   const syncResolved = resolveModelUrl(SOLE_RAMSES_MODEL_PATH);
-  const assignToViewers = (srcUrl) => {
+  const assignToPrimaryViewer = (srcUrl) => {
     if (!srcUrl) return;
-    ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
-      const mv = document.getElementById(id);
-      if (!mv) return;
-      wakeModelViewer(mv, srcUrl);
-    });
+    const mv = document.getElementById("ramsesModelViewer");
+    if (mv) wakeModelViewer(mv, srcUrl);
   };
 
+  // Only initialize the visible main viewer at startup; liveRamsesModelViewer lazy-loads when Live opens
+  // to avoid duplicate WebGL GPU memory and multipleScenesVisible blitting on mobile Safari.
   ["ramsesModelViewer", "liveRamsesModelViewer"].forEach((id) => {
     const mv = document.getElementById(id);
     if (!mv) return;
     const isLive = id === "liveRamsesModelViewer";
     enforceLockedNoZoomNoAutoRotate(mv, isLive);
-    if (syncResolved) wakeModelViewer(mv, syncResolved);
+    if (!isLive && syncResolved) wakeModelViewer(mv, syncResolved);
 
     if (!mv.dataset.stageEventsBound) {
       mv.dataset.stageEventsBound = "true";
@@ -415,21 +422,21 @@ function setupModelViewerStage() {
       });
     }
 
-    if (typeof customElements !== "undefined" && typeof customElements.whenDefined === "function" && !mv.dataset.upgradeHooked) {
+    if (!isLive && typeof customElements !== "undefined" && typeof customElements.whenDefined === "function" && !mv.dataset.upgradeHooked) {
       mv.dataset.upgradeHooked = "1";
       customElements.whenDefined("model-viewer").then(async () => {
         const asyncUrl = await resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH);
         requestAnimationFrame(() => {
-          enforceLockedNoZoomNoAutoRotate(mv, isLive);
+          enforceLockedNoZoomNoAutoRotate(mv, false);
           wakeModelViewer(mv, asyncUrl, !mv.loaded);
-          resumeModelViewerAnimation(mv, isLive);
+          resumeModelViewerAnimation(mv, false);
         });
       }).catch(() => {});
     }
   });
 
   resolveModelUrlAsync(SOLE_RAMSES_MODEL_PATH).then((url) => {
-    assignToViewers(url);
+    assignToPrimaryViewer(url);
   }).catch(() => {});
 
   if (typeof window !== "undefined" && !window.__ramsesAnimWatchdog) {
@@ -859,6 +866,10 @@ function uid(prefix = "id") {
 // =========================================================================
 async function init() {
   safeRemoveStorage(STORAGE_KEYS.PROXY_URL);
+  if (/^gemini-(1\.5|2\.0)/i.test(String(state.model || ""))) {
+    state.model = "gemini-2.5-flash";
+    safeSetStorage(STORAGE_KEYS.MODEL, state.model);
+  }
   state.geminiApiKey = extractGeminiApiKey(safeGetStorage(STORAGE_KEYS.GEMINI_KEY, "")) || "";
   try {
     resolveStartupSession();
@@ -1233,18 +1244,22 @@ function sanitizeErrorSnippet(raw) {
     .slice(0, 140);
 }
 
-function mapUiModelToApiCandidates(modelId) {
+function mapUiModelToApiCandidates(modelId, isLiveVoice = false) {
+  if (isLiveVoice) {
+    return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+  }
   switch (modelId) {
     case "gemini-4-hydrogen":
     case "gemini-3.8-flash":
-      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"];
     case "gemini-3.1-flash-lite":
-      return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+      return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+    case "gemini-2.5-pro":
+      return ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
     case "gemini-2.5-flash":
     case "gemini-2.0-flash":
-      return [modelId, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
     default:
-      return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+      return ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
   }
 }
 
@@ -2583,9 +2598,16 @@ async function signInWithGoogleWeb() {
   }
 
   const { authMod } = handles;
+  const host = typeof window !== "undefined" ? (window.location?.hostname || "").toLowerCase() : "";
+  const isAiStudioPreviewHost = host.endsWith(".run.app") || host === "localhost" || host === "127.0.0.1";
   const authQueue = [];
-  if (handles.webAuth) authQueue.push({ auth: handles.webAuth, db: handles.webDb, projectId: OAUTH_FIREBASE_CONFIG.projectId });
-  if (handles.primaryAuth) authQueue.push({ auth: handles.primaryAuth, db: handles.primaryDb, projectId: FIREBASE_CONFIG.projectId });
+  if (isAiStudioPreviewHost) {
+    if (handles.webAuth) authQueue.push({ auth: handles.webAuth, db: handles.webDb, projectId: OAUTH_FIREBASE_CONFIG.projectId });
+    if (handles.primaryAuth) authQueue.push({ auth: handles.primaryAuth, db: handles.primaryDb, projectId: FIREBASE_CONFIG.projectId });
+  } else {
+    if (handles.primaryAuth) authQueue.push({ auth: handles.primaryAuth, db: handles.primaryDb, projectId: FIREBASE_CONFIG.projectId });
+    if (handles.webAuth) authQueue.push({ auth: handles.webAuth, db: handles.webDb, projectId: OAUTH_FIREBASE_CONFIG.projectId });
+  }
   if (authQueue.length === 0 && handles.auth) {
     authQueue.push({ auth: handles.auth, db: handles.db, projectId: FIREBASE_CONFIG.projectId });
   }
@@ -2599,7 +2621,7 @@ async function signInWithGoogleWeb() {
   };
 
   let lastErr = null;
-  let lastProject = FIREBASE_CONFIG.projectId;
+  let lastProject = authQueue[0]?.projectId || FIREBASE_CONFIG.projectId;
   for (const target of authQueue) {
     lastProject = target.projectId;
     const provider = createProvider();
@@ -2644,26 +2666,27 @@ async function signInWithGoogleWeb() {
   }
 
   const finalCode = lastErr?.code || "";
+  const statusEl = typeof document !== "undefined" ? document.getElementById("webAuthStatusText") : null;
   if (finalCode === "auth/unauthorized-domain") {
-    const host = typeof window !== "undefined" ? window.location.hostname : "current domain";
-    showDynamicIsland(
-      "⚠️ Cloud Sync",
-      isAr
-        ? `النطاق (${host}) غير مضاف في Authorized Domains بمشروع Firebase (${lastProject}).`
-        : `Domain (${host}) is not in Firebase Authorized Domains (${lastProject}).`
-    );
+    const displayHost = host || "current domain";
+    const domainMsg = isAr
+      ? `لتفعيل مزامنة Google على (${displayHost}) أضفه في Firebase Console ← Auth ← Settings ← Authorized domains (${FIREBASE_CONFIG.projectId}).`
+      : `Add (${displayHost}) in Firebase Console -> Auth -> Settings -> Authorized domains (${FIREBASE_CONFIG.projectId}) to enable Cloud Sync.`;
+    if (statusEl) statusEl.textContent = domainMsg;
+    showDynamicIsland("⚠️ Cloud Sync", domainMsg);
     return;
   }
   if (finalCode === "auth/operation-not-supported-in-this-environment") {
-    showDynamicIsland(
-      "⚠️ Cloud Sync",
-      isAr
-        ? "المتصفح أو وضع التشغيل الحالي لا يدعم نافذة تسجيل دخول Google؛ افتح الرابط في Chrome أو Safari عبر HTTPS."
-        : "This browser/context blocks Google OAuth popups; open via HTTPS in Chrome or Safari."
-    );
+    const envMsg = isAr
+      ? "المتصفح أو وضع التشغيل الحالي لا يدعم نافذة تسجيل دخول Google؛ افتح الرابط في Chrome أو Safari عبر HTTPS."
+      : "This browser/context blocks Google OAuth popups; open via HTTPS in Chrome or Safari.";
+    if (statusEl) statusEl.textContent = envMsg;
+    showDynamicIsland("⚠️ Cloud Sync", envMsg);
     return;
   }
-  showDynamicIsland("⚠️ Cloud Sync", redactApiKey(lastErr?.message || "Google sign-in failed"));
+  const fallbackMsg = redactApiKey(lastErr?.message || "Google sign-in failed");
+  if (statusEl) statusEl.textContent = fallbackMsg;
+  showDynamicIsland("⚠️ Cloud Sync", fallbackMsg);
 }
 
 async function signOutWeb() {
@@ -3257,6 +3280,9 @@ function openModal(modalId) {
   const mainMv = document.getElementById("ramsesModelViewer");
   if (mainMv) {
     mainMv.classList.toggle("live-suspended", modalId === "geminiLiveModal");
+    if (modalId === "geminiLiveModal" && typeof mainMv.pause === "function") {
+      try { mainMv.pause(); } catch {}
+    }
   }
   if (typeof history?.pushState === "function" && (!history.state || !history.state.ramsesModal)) {
     try { history.pushState({ ramsesModal: modalId }, ""); } catch {}
@@ -3268,6 +3294,10 @@ function closeAllModals(fromPopState = false) {
   const wasOpen = overlay && !overlay.classList.contains("hidden");
   overlay.classList.add("hidden");
   document.querySelectorAll(".frosted-modal").forEach((m) => m.classList.add("hidden"));
+  const liveMv = document.getElementById("liveRamsesModelViewer");
+  if (liveMv && typeof liveMv.pause === "function") {
+    try { liveMv.pause(); } catch {}
+  }
   const mainMv = document.getElementById("ramsesModelViewer");
   if (mainMv && mainMv.classList.contains("live-suspended")) {
     mainMv.classList.remove("live-suspended");
@@ -6084,6 +6114,8 @@ export const __testHooks = {
   consumeSseReader,
   streamGeminiResponse,
   syncModelViewerViewport,
+  ensureModelViewerShadowAlignment,
+  setupModelViewerStage,
   enforceLockedNoZoomNoAutoRotate,
   signInWithGoogleWeb
 };

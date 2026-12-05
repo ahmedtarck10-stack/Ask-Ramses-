@@ -54,13 +54,12 @@ class FirebaseAuthManager(private val context: Context) {
         }
     }
 
-    private val auth: FirebaseAuth? by lazy {
-        runCatching {
+    private val auth: FirebaseAuth?
+        get() = runCatching {
             if (ensureFirebaseInitialized(context)) FirebaseAuth.getInstance() else null
         }.onFailure {
             Log.w(TAG, "FirebaseAuth unavailable: ${it.message}")
         }.getOrNull()
-    }
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _currentUser = MutableStateFlow<FirebaseUser?>(
