@@ -52,24 +52,18 @@ class FirebaseAuthManager(private val context: Context) {
                 instance ?: FirebaseAuthManager(appCtx).also { instance = it }
             }
         }
+
+        @androidx.annotation.VisibleForTesting
+        internal fun resetForTesting() {
+            synchronized(this) {
+                instance?.detachAuthStateListener()
+                instance = null
+            }
+        }
     }
 
-    private val auth: FirebaseAuth?
-        get() = runCatching {
-            if (ensureFirebaseInitialized(context)) FirebaseAuth.getInstance() else null
-        }.onFailure {
-            Log.w(TAG, "FirebaseAuth unavailable: ${it.message}")
-        }.getOrNull()
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val _currentUser = MutableStateFlow<FirebaseUser?>(
-        runCatching { auth?.currentUser }.getOrNull()
-    )
-    val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
-
-    // Held strictly in memory (never written to SharedPreferences)
-    private val _oauthAccessToken = MutableStateFlow<String?>(null)
-    val oauthAccessToken: StateFlow<String?> = _oauthAccessToken.asStateFlow()
+    @Volatile
+    private var listenerRegisteredAuth: FirebaseAuth? = null
 
     private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
         val user = firebaseAuth.currentUser
@@ -79,9 +73,46 @@ class FirebaseAuthManager(private val context: Context) {
         }
     }
 
+    private fun detachAuthStateListener() {
+        runCatching {
+            listenerRegisteredAuth?.removeAuthStateListener(authStateListener)
+        }
+        listenerRegisteredAuth = null
+    }
+
+    private val auth: FirebaseAuth?
+        get() = runCatching {
+            if (ensureFirebaseInitialized(context)) {
+                FirebaseAuth.getInstance().also { resolved ->
+                    if (listenerRegisteredAuth !== resolved) {
+                        runCatching { listenerRegisteredAuth?.removeAuthStateListener(authStateListener) }
+                        resolved.addAuthStateListener(authStateListener)
+                        listenerRegisteredAuth = resolved
+                        _currentUser.value = resolved.currentUser
+                    }
+                }
+            } else {
+                null
+            }
+        }.onFailure {
+            Log.w(TAG, "FirebaseAuth unavailable: ${it.message}")
+        }.getOrNull()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _currentUser = MutableStateFlow<FirebaseUser?>(null)
+    val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
+
+    // Held strictly in memory (never written to SharedPreferences)
+    private val _oauthAccessToken = MutableStateFlow<String?>(null)
+    val oauthAccessToken: StateFlow<String?> = _oauthAccessToken.asStateFlow()
+
     init {
-        runCatching { auth?.addAuthStateListener(authStateListener) }
-            .onFailure { Log.w(TAG, "AuthStateListener registration deferred: ${it.message}") }
+        runCatching {
+            val resolved = auth
+            if (resolved != null) {
+                _currentUser.value = resolved.currentUser
+            }
+        }.onFailure { Log.w(TAG, "AuthStateListener registration deferred: ${it.message}") }
     }
 
     fun updateInMemoryOAuthToken(token: String?) {

@@ -452,8 +452,7 @@ class ExampleRobolectricTest {
       vm.setLanguage(AppLanguage.ARABIC)
       assertEquals(AppLanguage.ARABIC, vm.appLanguage.value)
     } finally {
-      vm.ttsHelper.shutdown()
-      vm.geminiLiveClient.stopSession()
+      vm.disposeForTesting()
     }
   }
 
@@ -510,11 +509,15 @@ class ExampleRobolectricTest {
   @Test
   fun `cold RamsesViewModel and headless SceneView support guard against missing FirebaseApp and native GL crashes`() {
     val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val existingDefaultOptions = com.google.firebase.FirebaseApp.getApps(app)
+      .firstOrNull { it.name == com.google.firebase.FirebaseApp.DEFAULT_APP_NAME }
+      ?.options
 
     // 1. Headless Robolectric JVM safely detects lack of Filament/GLES3 without UnsatisfiedLinkError
     assertFalse(com.example.ui.components.isFilament3DSupported(app))
 
     // 2. Clear any existing FirebaseApp instances to simulate cold uninitialized process startup
+    com.example.firebase.FirebaseAuthManager.resetForTesting()
     com.google.firebase.FirebaseApp.clearInstancesForTest()
 
     val vm = com.example.ui.viewmodel.RamsesViewModel(app)
@@ -522,8 +525,14 @@ class ExampleRobolectricTest {
       assertEquals(com.example.data.model.AuthProvider.GUEST, vm.userProfile.value.provider)
       assertFalse(vm.userProfile.value.isSignedIn)
     } finally {
-      vm.ttsHelper.shutdown()
-      vm.geminiLiveClient.stopSession()
+      vm.disposeForTesting()
+      com.example.firebase.FirebaseAuthManager.resetForTesting()
+      com.google.firebase.FirebaseApp.clearInstancesForTest()
+      if (existingDefaultOptions != null) {
+        runCatching { com.google.firebase.FirebaseApp.initializeApp(app, existingDefaultOptions) }
+      } else {
+        com.example.firebase.ensureFirebaseInitialized(app)
+      }
     }
   }
 
@@ -826,8 +835,7 @@ class ExampleRobolectricTest {
     try {
       assertTrue("Search grounding must be enabled by default so app connects richly to the internet", vm.isSearchGroundingEnabled.value)
     } finally {
-      vm.ttsHelper.shutdown()
-      vm.geminiLiveClient.stopSession()
+      vm.disposeForTesting()
     }
   }
 
@@ -907,8 +915,7 @@ class ExampleRobolectricTest {
       assertEquals(com.example.data.model.VoiceGender.FEMALE, vm1.voiceGender.value)
       assertEquals(com.example.data.model.VoiceGender.FEMALE, vm1.ttsHelper.getVoiceGender())
     } finally {
-      vm1.ttsHelper.shutdown()
-      vm1.geminiLiveClient.stopSession()
+      vm1.disposeForTesting()
     }
 
     val vm2 = com.example.ui.viewmodel.RamsesViewModel(app)
@@ -921,8 +928,7 @@ class ExampleRobolectricTest {
       vm2.toggleVoiceGender()
       assertEquals(com.example.data.model.VoiceGender.MALE, vm2.voiceGender.value)
     } finally {
-      vm2.ttsHelper.shutdown()
-      vm2.geminiLiveClient.stopSession()
+      vm2.disposeForTesting()
     }
   }
 

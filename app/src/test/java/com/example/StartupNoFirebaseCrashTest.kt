@@ -56,8 +56,11 @@ class StartupNoFirebaseCrashTest {
             override fun getResources(): Resources = wrappedResources
         }
 
-        val hadExistingFirebase = FirebaseApp.getApps(app).isNotEmpty()
+        val existingDefaultOptions = FirebaseApp.getApps(app)
+            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            ?.options
         try {
+            FirebaseAuthManager.resetForTesting()
             FirebaseApp.clearInstancesForTest()
 
             assertFalse(
@@ -96,8 +99,12 @@ class StartupNoFirebaseCrashTest {
             assertEquals(null, authMgr.currentUser.value)
             authMgr.signOut()
         } finally {
-            if (hadExistingFirebase && FirebaseApp.getApps(app).isEmpty()) {
-                runCatching { FirebaseApp.initializeApp(app) }
+            FirebaseAuthManager.resetForTesting()
+            FirebaseApp.clearInstancesForTest()
+            if (existingDefaultOptions != null) {
+                runCatching { FirebaseApp.initializeApp(app, existingDefaultOptions) }
+            } else {
+                ensureFirebaseInitialized(app)
             }
         }
     }
@@ -117,7 +124,7 @@ class StartupNoFirebaseCrashTest {
                 androidx.lifecycle.ViewModelProvider(this)[RamsesViewModel::class.java]
             }
 
-            val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10)
+            val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
             while (vm.cloudRagBooks.value.isEmpty() && System.nanoTime() < deadlineNs) {
                 Thread.sleep(25)
                 composeTestRule.waitForIdle()

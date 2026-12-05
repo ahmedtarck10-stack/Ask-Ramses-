@@ -409,6 +409,8 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
     @Volatile
     private var hasExplicitSessionSelection: Boolean = false
 
+    private var startupIoJob: Job? = null
+    private var authObserverJob: Job? = null
     private var messageCollectorJob: Job? = null
     private var currentMessageJob: Job? = null
     private var cloudBooksListenerJob: Job? = null
@@ -438,7 +440,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
+        startupIoJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 cloudRagRepo.warmUpLocalIndexes()
                 val bundled = cloudRagRepo.loadAllLocalAndCalibratedBundles()
@@ -484,7 +486,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        viewModelScope.launch {
+        authObserverJob = viewModelScope.launch {
             authManager.currentUser.collect { user ->
                 try {
                     if (user != null) {
@@ -2832,12 +2834,20 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    @androidx.annotation.VisibleForTesting
+    internal fun disposeForTesting() {
+        onCleared()
+    }
+
     override fun onCleared() {
         super.onCleared()
+        startupIoJob?.cancel()
+        authObserverJob?.cancel()
         currentMessageJob?.cancel()
         messageCollectorJob?.cancel()
         cloudBooksListenerJob?.cancel()
         cloudFoldersListenerJob?.cancel()
+        inAppNotificationJob?.cancel()
         geminiLiveClient.stopSession()
         ttsHelper.shutdown()
         speechHelper.stopListening()

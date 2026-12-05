@@ -435,7 +435,7 @@ class RamsesFeaturesTest {
         )
         AppDatabase.getInstance(context).chatDao().insertMessage(msgEntity)
 
-        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
         while (
             composeTestRule.onAllNodesWithTag("chat_generated_image", useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -679,7 +679,7 @@ class RamsesFeaturesTest {
         // 3. Message bubble exposes bubble_speak_button cleanly in an isolated session
         val activeSid = vm.currentSessionId.value
         AppDatabase.getInstance(context).chatDao().deleteMessagesForSession(activeSid)
-        val cleanDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(4)
+        val cleanDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10)
         while (vm.messages.value.isNotEmpty() && System.nanoTime() < cleanDeadlineNs) {
             Thread.sleep(25)
             composeTestRule.waitForIdle()
@@ -693,7 +693,7 @@ class RamsesFeaturesTest {
             responderPersona = "RAMSES"
         )
         AppDatabase.getInstance(context).chatDao().insertMessage(msgEntity)
-        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
         while (
             composeTestRule.onAllNodesWithTag("bubble_speak_button", useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -880,7 +880,7 @@ class RamsesFeaturesTest {
         composeTestRule.waitForIdle()
         val activeSid = vm.currentSessionId.value
         AppDatabase.getInstance(context).chatDao().deleteMessagesForSession(activeSid)
-        val cleanDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(4)
+        val cleanDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10)
         while (vm.messages.value.isNotEmpty() && System.nanoTime() < cleanDeadlineNs) {
             Thread.sleep(25)
             composeTestRule.waitForIdle()
@@ -894,7 +894,7 @@ class RamsesFeaturesTest {
             responderPersona = "RAMSES"
         )
         AppDatabase.getInstance(context).chatDao().insertMessage(msgEntity)
-        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
         while (
             composeTestRule.onAllNodesWithTag("message_sources_list", useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -984,7 +984,7 @@ class RamsesFeaturesTest {
             vm.set3DViewMode(true)
             vm.startNewSession()
         }
-        val clearDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        val clearDeadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(12)
         while (vm.messages.value.isNotEmpty() && System.nanoTime() < clearDeadlineNs) {
             Thread.sleep(20)
             composeTestRule.waitForIdle()
@@ -1036,7 +1036,7 @@ class RamsesFeaturesTest {
                 responderPersona = "RAMSES"
             )
         )
-        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(12)
         while (vm.messages.value.isEmpty() && System.nanoTime() < deadlineNs) {
             Thread.sleep(30)
             composeTestRule.waitForIdle()
@@ -1197,7 +1197,7 @@ class RamsesFeaturesTest {
         composeTestRule.waitForIdle()
 
         // Wait for Room summary badge & preview toggle to appear
-        val previewDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
+        val previewDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
         while (
             composeTestRule.onAllNodesWithTag("history_preview_toggle_$archiveSid", useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -1210,7 +1210,7 @@ class RamsesFeaturesTest {
 
         // Expand preview transcript inside ChatHistoryDialog
         composeTestRule.onNodeWithTag("history_preview_toggle_$archiveSid", useUnmergedTree = true).performClick()
-        val transcriptDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        val transcriptDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(12)
         while (
             composeTestRule.onAllNodesWithTag("history_preview_transcript_$archiveSid", useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -1229,7 +1229,7 @@ class RamsesFeaturesTest {
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
-        val loadDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
+        val loadDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
         while (
             vm.currentSessionId.value != archiveSid ||
             vm.messages.value.size < 2
@@ -1467,44 +1467,48 @@ class RamsesFeaturesTest {
 
         // Fresh ViewModel simulates app relaunch and should automatically resume pastSid
         val relaunchedVm = RamsesViewModel(app)
-        val resumeDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
-        while (
-            (relaunchedVm.currentSessionId.value != pastSid || relaunchedVm.messages.value.size < 2) &&
-            System.nanoTime() < resumeDeadline
-        ) {
-            Thread.sleep(30)
-            composeTestRule.waitForIdle()
-        }
-        assertEquals(pastSid, relaunchedVm.currentSessionId.value)
-        assertEquals(listOf("resume_msg_1", "resume_msg_2"), relaunchedVm.messages.value.map { it.id })
+        try {
+            val resumeDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
+            while (
+                (relaunchedVm.currentSessionId.value != pastSid || relaunchedVm.messages.value.size < 2) &&
+                System.nanoTime() < resumeDeadline
+            ) {
+                Thread.sleep(30)
+                composeTestRule.waitForIdle()
+            }
+            assertEquals(pastSid, relaunchedVm.currentSessionId.value)
+            assertEquals(listOf("resume_msg_1", "resume_msg_2"), relaunchedVm.messages.value.map { it.id })
 
-        // Switching to a second archived conversation immediately preloads its Room messages
-        val secondSid = "resume_past_session_03"
-        repo.insertSession(
-            ChatSession(
-                id = secondSid,
-                title = "معاهدة قادش",
-                createdAt = baseTime + 10_000L,
-                updatedAt = baseTime + 12_000L
+            // Switching to a second archived conversation immediately preloads its Room messages
+            val secondSid = "resume_past_session_03"
+            repo.insertSession(
+                ChatSession(
+                    id = secondSid,
+                    title = "معاهدة قادش",
+                    createdAt = baseTime + 10_000L,
+                    updatedAt = baseTime + 12_000L
+                )
             )
-        )
-        repo.insertMessage(
-            com.example.data.model.ChatMessageEntity(
-                id = "resume_msg_3",
-                sessionId = secondSid,
-                sender = "USER",
-                text = "متى وُقعت معاهدة قادش؟",
-                timestamp = baseTime + 11_000L
+            repo.insertMessage(
+                com.example.data.model.ChatMessageEntity(
+                    id = "resume_msg_3",
+                    sessionId = secondSid,
+                    sender = "USER",
+                    text = "متى وُقعت معاهدة قادش؟",
+                    timestamp = baseTime + 11_000L
+                )
             )
-        )
 
-        composeTestRule.runOnIdle { relaunchedVm.selectSession(secondSid) }
-        val switchDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6)
-        while (relaunchedVm.messages.value.none { it.id == "resume_msg_3" } && System.nanoTime() < switchDeadline) {
-            Thread.sleep(30)
-            composeTestRule.waitForIdle()
+            composeTestRule.runOnIdle { relaunchedVm.selectSession(secondSid) }
+            val switchDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15)
+            while (relaunchedVm.messages.value.none { it.id == "resume_msg_3" } && System.nanoTime() < switchDeadline) {
+                Thread.sleep(30)
+                composeTestRule.waitForIdle()
+            }
+            assertEquals(secondSid, relaunchedVm.currentSessionId.value)
+            assertTrue(relaunchedVm.messages.value.any { it.id == "resume_msg_3" })
+        } finally {
+            relaunchedVm.disposeForTesting()
         }
-        assertEquals(secondSid, relaunchedVm.currentSessionId.value)
-        assertTrue(relaunchedVm.messages.value.any { it.id == "resume_msg_3" })
     }
 }

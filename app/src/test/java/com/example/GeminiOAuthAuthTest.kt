@@ -33,18 +33,26 @@ class GeminiOAuthAuthTest {
     @Test
     fun `FirebaseAuthManager disables generative-language OAuth scope so guests use own AI Studio key`() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        if (FirebaseApp.getApps(app).isEmpty()) {
-            FirebaseApp.initializeApp(
-                app,
-                FirebaseOptions.Builder()
-                    .setProjectId("test-project-oauth")
-                    .setApplicationId("1:123456789:android:abcdef123456")
-                    .setApiKey("test-firebase-config-key")
-                    .build()
-            )
+        val hadFirebase = FirebaseApp.getApps(app).isNotEmpty()
+        try {
+            if (!hadFirebase) {
+                FirebaseApp.initializeApp(
+                    app,
+                    FirebaseOptions.Builder()
+                        .setProjectId("test-project-oauth")
+                        .setApplicationId("1:123456789:android:abcdef123456")
+                        .setApiKey("test-firebase-config-key")
+                        .build()
+                )
+            }
+            val manager = FirebaseAuthManager.getInstance(app)
+            assertNull(manager.oauthAccessToken.value)
+        } finally {
+            if (!hadFirebase) {
+                FirebaseAuthManager.resetForTesting()
+                FirebaseApp.clearInstancesForTest()
+            }
         }
-        val manager = FirebaseAuthManager.getInstance(app)
-        assertNull(manager.oauthAccessToken.value)
     }
 
     @Test
@@ -142,7 +150,8 @@ class GeminiOAuthAuthTest {
     @Test
     fun `RamsesViewModel extracts, encrypts, and clears personal Google AI Studio API key`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        if (FirebaseApp.getApps(app).isEmpty()) {
+        val hadFirebase = FirebaseApp.getApps(app).isNotEmpty()
+        if (!hadFirebase) {
             FirebaseApp.initializeApp(
                 app,
                 FirebaseOptions.Builder()
@@ -165,8 +174,11 @@ class GeminiOAuthAuthTest {
             vm.clearCustomGeminiApiKey()
             assertEquals("", vm.customGeminiApiKey.value)
         } finally {
-            vm.ttsHelper.shutdown()
-            vm.geminiLiveClient.stopSession()
+            vm.disposeForTesting()
+            if (!hadFirebase) {
+                FirebaseAuthManager.resetForTesting()
+                FirebaseApp.clearInstancesForTest()
+            }
         }
     }
 
@@ -189,10 +201,34 @@ class GeminiOAuthAuthTest {
     fun `FirebaseAuthManager resolveWebClientId resolves google-services default_web_client_id`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val manager = FirebaseAuthManager.getInstance(app)
+        val resId = app.resources.getIdentifier("default_web_client_id", "string", app.packageName)
         val clientId = manager.resolveWebClientId(app)
-        assertTrue(
-            "Expected default_web_client_id from google-services.json, got '$clientId'",
-            clientId.endsWith(".apps.googleusercontent.com")
-        )
+        if (resId != 0) {
+            assertTrue(
+                "Expected default_web_client_id from google-services.json, got '$clientId'",
+                clientId.endsWith(".apps.googleusercontent.com")
+            )
+        } else {
+            assertEquals("", clientId)
+        }
+
+        // Also verify stubbed Resources resolution regardless of passthrough mode
+        val stubRes = object : android.content.res.Resources(
+            app.resources.assets,
+            app.resources.displayMetrics,
+            app.resources.configuration
+        ) {
+            override fun getIdentifier(name: String?, defType: String?, defPackage: String?): Int {
+                return if (name == "default_web_client_id") 999991 else 0
+            }
+
+            override fun getString(id: Int): String {
+                return if (id == 999991) "test-client-123.apps.googleusercontent.com" else ""
+            }
+        }
+        val stubCtx = object : android.content.ContextWrapper(app) {
+            override fun getResources(): android.content.res.Resources = stubRes
+        }
+        assertEquals("test-client-123.apps.googleusercontent.com", manager.resolveWebClientId(stubCtx))
     }
 }
