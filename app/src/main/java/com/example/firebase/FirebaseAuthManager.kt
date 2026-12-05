@@ -12,7 +12,6 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -91,12 +90,6 @@ class FirebaseAuthManager(private val context: Context) {
     }
 
     private fun resolveWebClientId(activity: Activity): String {
-        val direct = runCatching { activity.getString(R.string.default_web_client_id) }
-            .getOrNull()
-            ?.trim()
-            .orEmpty()
-        if (direct.isNotBlank()) return direct
-
         val webClientIdResId = activity.resources.getIdentifier(
             "default_web_client_id",
             "string",

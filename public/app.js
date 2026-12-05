@@ -2643,7 +2643,7 @@ async function pullFirestoreSessions(uid) {
 // =========================================================================
 function syncModelViewerStageHost() {
   const mv = document.getElementById("ramsesModelViewer");
-  const geminiWrap = document.getElementById("geminiHeroWrap");
+  const geminiWrap = document.getElementById("desktopGeminiOrb") || document.getElementById("geminiHeroWrap");
   if (!mv) return;
 
   const isRamses = state.gem === "RAMSES";
@@ -3554,7 +3554,7 @@ function bindUI() {
     state.deepResearchMode = true;
     renderComposerPills();
     closeAllModals();
-    document.getElementById("chatInput")?.focus();
+    (document.getElementById("desktopMessageInput") || document.getElementById("chatInput"))?.focus();
   });
   document.getElementById("wQuizNextBtn")?.addEventListener("click", () => {
     const ws = state.widgetState;
@@ -5875,6 +5875,8 @@ function bindUI() {
 function setAvatarStatus(label) {
   const el = document.getElementById("avatarStatusLabel");
   if (el) el.textContent = label;
+  const deskEl = document.getElementById("desktopStageStatusText");
+  if (deskEl) deskEl.textContent = label;
 }
 
 async function registerServiceWorker() {
