@@ -1,4 +1,4 @@
-const CACHE_NAME = "ask-ramses-v20261209";
+const CACHE_NAME = "ask-ramses-v20261210";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
