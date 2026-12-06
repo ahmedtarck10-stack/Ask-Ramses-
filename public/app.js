@@ -395,10 +395,6 @@ function setupModelViewerStage() {
         if (typeof window.__refreshDesktopDrawer === "function") {
           window.__refreshDesktopDrawer();
         }
-        if (id === "ramsesModelViewer") {
-          const isAr = state.lang === "ar";
-          setAvatarStatus(isAr ? "متصل • اسأل رمسيس" : "Online • Ask Ramses");
-        }
       });
       mv.addEventListener("finished", () => {
         if (!mv.classList.contains("hidden") && !mv.classList.contains("live-suspended")) {
@@ -554,7 +550,6 @@ const I18N = {
     toolsSection: "الأدوات والمكتبة",
     soleMonarchLabel: "الملك رمسيس الثاني",
     axisLockHint: "↔ دوران أفقي",
-    installShort: "تثبيت",
     knowledgeTitle: "مكتبة الكتب والـ RAG",
     quizTitle: "اختبار رمسيس الفرعوني",
     quizSub: "تحديات تفاعلية ورتب ملكية",
@@ -580,11 +575,8 @@ const I18N = {
     permNotif: "إذن الإشعارات",
     permMic: "إذن الميكروفون",
     permStorage: "التخزين المحلي (PWA)",
-    grantPermsBtn: "تفعيل وطلب الصلاحيات",
-    installWebApp: "تثبيت التطبيق على جهازك (PWA)",
     recentChats: "أحدث المحادثات",
     clearAll: "مسح الكل",
-    statusReady: "متصل • اسأل رمسيس",
     geminiHeroSub: "مساعد ذكاء اصطناعي عام للبرمجة، الكتابة، والبحث السريع والعميق",
     starterGreeting: "تحدث أو اكتب لرمسيس لمساعدتك، أو ابدأ بسؤال:",
     deepResearchActive: "وضع البحث العميق (أولوية الكتب)",
@@ -666,7 +658,6 @@ const I18N = {
     toolsSection: "Tools & Library",
     soleMonarchLabel: "King Ramses II",
     axisLockHint: "↔ Horizontal Orbit",
-    installShort: "Install",
     knowledgeTitle: "Book & RAG Library",
     quizTitle: "Pharaonic Quiz",
     quizSub: "Interactive trivia & royal ranks",
@@ -692,11 +683,8 @@ const I18N = {
     permNotif: "Notifications Permission",
     permMic: "Microphone Permission",
     permStorage: "Local Storage (PWA)",
-    grantPermsBtn: "Request & Enable Permissions",
-    installWebApp: "Install App on Device (PWA)",
     recentChats: "Recent Conversations",
     clearAll: "Clear All",
-    statusReady: "Online • Ask Ramses",
     geminiHeroSub: "General AI companion for coding, writing, fast & deep research",
     starterGreeting: "Speak or type to ask Ramses, or start with a prompt:",
     deepResearchActive: "Deep Research Active (Book-First)",
@@ -1219,7 +1207,6 @@ async function sendMessage(rawPrompt) {
     playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
   } finally {
     state.isGenerating = false;
-    setAvatarStatus(isAr ? "متصل • اسأل رمسيس" : "Online • Ask Ramses");
     if (!window.speechSynthesis?.speaking) {
       playRamsesAnimation(["Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
     }
@@ -3059,11 +3046,6 @@ function applyThemeAndLanguage() {
   setChecked("dailyWisdomToggleInput", state.dailyWisdom);
   setChecked("stage3DToggleInput", !document.body.classList.contains("hero-collapsed"));
 
-  const deskStageStatus = document.getElementById("desktopStageStatusText");
-  if (deskStageStatus) {
-    deskStageStatus.textContent = state.gem === "RAMSES" ? "GLB STAGE READY" : "GEMINI BLUE READY";
-  }
-
   const railPersonaIcon = document.querySelector("#ccRailPersonaBtn .widget-icon")
     || document.querySelector('[data-rail-action="persona"]');
   if (railPersonaIcon) {
@@ -3071,13 +3053,6 @@ function applyThemeAndLanguage() {
   }
 
   syncModelViewerStageHost();
-
-  const statusChip = document.getElementById("avatarStatusLabel");
-  if (statusChip && !state.isGenerating) {
-    statusChip.textContent = state.gem === "RAMSES"
-      ? dict.statusReady
-      : (isAr ? "متصل • Gemini Blue" : "Online • Gemini Blue");
-  }
 
   if (typeof window.__refreshDesktopDrawer === "function") {
     window.__refreshDesktopDrawer();
@@ -3383,6 +3358,23 @@ function renderComposerPills() {
   }
 }
 
+const UNKNOWN_PROFILE_SILHOUETTE_SVG =
+  `<svg class="profile-silhouette-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">` +
+  `<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>` +
+  `</svg>`;
+
+function buildProfileAvatarHtml(activeUser) {
+  if (activeUser) {
+    const photo = String(activeUser.photoURL || "").trim();
+    const initial = escapeHtml((activeUser.displayName || activeUser.email || "G")[0].toUpperCase());
+    if (photo && /^https?:\/\//i.test(photo)) {
+      return `<img class="profile-avatar-img" src="${escapeHtml(photo)}" alt="${escapeHtml(activeUser.displayName || "Google Account")}" referrerpolicy="no-referrer" onerror="this.outerHTML='${initial}'" />`;
+    }
+    return `<span>${initial}</span>`;
+  }
+  return UNKNOWN_PROFILE_SILHOUETTE_SVG;
+}
+
 function renderAuthStatus() {
   const isAr = state.lang === "ar";
   const box = document.getElementById("webAuthStatusText");
@@ -3403,21 +3395,20 @@ function renderAuthStatus() {
     clearKeyBtn.classList.toggle("hidden", !hasKey);
   }
 
+  const avatarMarkup = buildProfileAvatarHtml(activeUser);
+
   if (activeUser) {
     if (box) box.textContent = `${activeUser.displayName || "Google User"} (${activeUser.email || "Firestore Sync Active"})`;
     signInBtn?.classList.add("hidden");
     signOutBtn?.classList.remove("hidden");
-    const bTxt = hasKey ? "🔑" : (activeUser.displayName || "G")[0].toUpperCase();
-    if (badge) badge.textContent = bTxt;
-    if (deskBadge) deskBadge.textContent = bTxt;
   } else {
     if (box) box.textContent = I18N[state.lang].guestStatus;
     signInBtn?.classList.remove("hidden");
     signOutBtn?.classList.add("hidden");
-    const bTxt = hasKey ? "🔑" : "👤";
-    if (badge) badge.textContent = bTxt;
-    if (deskBadge) deskBadge.textContent = bTxt;
   }
+
+  if (badge) badge.innerHTML = avatarMarkup;
+  if (deskBadge) deskBadge.innerHTML = avatarMarkup;
 
   const autoTitle = document.getElementById("autoAiTitle");
   if (autoTitle) {
@@ -5362,43 +5353,6 @@ function bindUI() {
     });
   }
 
-  // Enhanced PWA Install Flow + iOS Add-to-Home-Screen Support & Shortcut Routing
-  const isIosDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-  const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator?.standalone === true;
-  if (isIosDevice && !isStandalone) {
-    document.getElementById("installPwaBtn")?.classList.remove("hidden");
-    document.getElementById("headerInstallBtn")?.classList.remove("hidden");
-    document.getElementById("desktopInstallBtn")?.classList.remove("hidden");
-  }
-
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    state.deferredInstallPrompt = e;
-    document.getElementById("installPwaBtn")?.classList.remove("hidden");
-    document.getElementById("headerInstallBtn")?.classList.remove("hidden");
-    document.getElementById("desktopInstallBtn")?.classList.remove("hidden");
-  });
-
-  const handleInstallTrigger = async () => {
-    const isAr = state.lang === "ar";
-    if (state.deferredInstallPrompt) {
-      state.deferredInstallPrompt.prompt();
-      await state.deferredInstallPrompt.userChoice;
-      state.deferredInstallPrompt = null;
-      document.getElementById("installPwaBtn")?.classList.add("hidden");
-      document.getElementById("headerInstallBtn")?.classList.add("hidden");
-      document.getElementById("desktopInstallBtn")?.classList.add("hidden");
-    } else if (isIosDevice) {
-      showDynamicIsland(
-        "📲 Safari",
-        isAr ? "اضغط على زر المشاركة (⬆️) ثم اختر «إضافة إلى الشاشة الرئيسية»" : "Tap Share (⬆️) then choose 'Add to Home Screen'"
-      );
-    }
-  };
-  document.getElementById("installPwaBtn")?.addEventListener("click", handleInstallTrigger);
-  document.getElementById("headerInstallBtn")?.addEventListener("click", handleInstallTrigger);
-  document.getElementById("desktopInstallBtn")?.addEventListener("click", handleInstallTrigger);
-
   // Handle manifest shortcut deep links (?action=...)
   try {
     const actionParam = new URLSearchParams(window.location.search).get("action");
@@ -5490,7 +5444,7 @@ function bindUI() {
     const accountSub = activeUser
       ? (activeUser.email || (hasKey ? (isAr ? "مفتاح AI Studio نشط • مزامنة سحابية" : "AI Studio Key + Cloud Sync Active") : "Google Sync Active"))
       : (hasKey
-          ? (isAr ? "مفتاح Google AI Studio الشخصي مفعّل 🔑" : "Personal Google AI Studio Key Active 🔑")
+          ? (isAr ? "مفتاح Google AI Studio الشخصي مفعّل" : "Personal Google AI Studio Key Active")
           : (isAr ? "اضغط لإدخال مفتاح AI Studio أو الدخول عبر Google" : "Tap to add AI Studio key or Google Sync"));
 
     const notifBadgeText = ("Notification" in window)
@@ -5587,7 +5541,7 @@ function bindUI() {
       <div class="cc-divider"></div>
 
       <button type="button" class="cc-account-card" id="ccAccountCard">
-        <span class="cc-account-avatar">${hasKey ? "🔑" : (activeUser ? escapeHtml((activeUser.displayName || "G")[0].toUpperCase()) : "👤")}</span>
+        <span class="cc-account-avatar">${buildProfileAvatarHtml(activeUser)}</span>
         <span class="cc-account-meta">
           <strong>${escapeHtml(accountTitle)}</strong>
           <small>${escapeHtml(accountSub)}</small>
@@ -6138,8 +6092,9 @@ function bindUI() {
       else await document.exitFullscreen();
     } catch {}
   });
-  document.getElementById("desktopExpandChatBtn")?.addEventListener("click", () => {
+  document.getElementById("desktopExpandChatBtn")?.addEventListener("click", (e) => {
     desktopState.chatExpanded = !desktopState.chatExpanded;
+    e.currentTarget?.setAttribute("aria-expanded", String(desktopState.chatExpanded));
     if (!desktopWorkspace) return;
     if (window.innerWidth < 960) {
       desktopWorkspace.classList.toggle("mobile-chat-expanded", desktopState.chatExpanded);
@@ -6255,11 +6210,8 @@ function bindUI() {
   syncModelViewerStageHost();
 }
 
-function setAvatarStatus(label) {
-  const el = document.getElementById("avatarStatusLabel");
-  if (el) el.textContent = label;
-  const deskEl = document.getElementById("desktopStageStatusText");
-  if (deskEl) deskEl.textContent = label;
+function setAvatarStatus(_label) {
+  // Status banner intentionally removed per user design.
 }
 
 async function registerServiceWorker() {

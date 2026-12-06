@@ -489,29 +489,36 @@ fun RamsesInputBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .width(2.5.dp)
+                                        .width(2.dp)
                                         .height(7.dp)
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(Color.White)
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .width(2.5.dp)
+                                        .width(2.dp)
                                         .height(13.dp)
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(Color.White)
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .width(2.5.dp)
-                                        .height(17.dp)
+                                        .width(2.dp)
+                                        .height(18.dp)
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(Color.White)
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .width(2.5.dp)
-                                        .height(9.dp)
+                                        .width(2.dp)
+                                        .height(13.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(7.dp)
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(Color.White)
                                 )

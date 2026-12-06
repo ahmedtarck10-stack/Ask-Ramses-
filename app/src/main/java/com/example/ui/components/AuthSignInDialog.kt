@@ -225,7 +225,7 @@ fun AuthSignInDialog(
                         ) {
                             UserAccountAvatar(
                                 userProfile = userProfile,
-                                hasOAuthSession = hasPersonalKey,
+                                hasOAuthSession = userProfile.isSignedIn,
                                 size = 46.dp,
                                 contentDescription = if (isArabic) "صورة حساب المستخدم" else "User profile avatar"
                             )

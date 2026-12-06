@@ -42,10 +42,12 @@ fun UserAccountAvatar(
     modifier: Modifier = Modifier
 ) {
     val avatarUrl = userProfile.avatarUrl?.trim().orEmpty()
+    val isGuestPlaceholderName = userProfile.displayName.isBlank() ||
+        userProfile.displayName == "زائر ملكي" ||
+        userProfile.displayName == "Royal Guest"
     val hasCustomIdentity = userProfile.isSignedIn ||
-        hasOAuthSession ||
         avatarUrl.isNotEmpty() ||
-        (userProfile.displayName.isNotBlank() && userProfile.displayName != "زائر ملكي")
+        !isGuestPlaceholderName
 
     val imageModel: Any? = remember(avatarUrl) {
         when {
@@ -90,11 +92,11 @@ fun UserAccountAvatar(
                 imageVector = Icons.Default.AccountCircle,
                 contentDescription = contentDescription,
                 tint = Color(0xFFF3F4F6),
-                modifier = Modifier.size(size * 0.68f)
+                modifier = Modifier.size(size * 0.72f)
             )
         }
 
-        if (imageModel != null) {
+        if (imageModel != null && (userProfile.isSignedIn || avatarUrl.isNotEmpty())) {
             AsyncImage(
                 model = imageModel,
                 contentDescription = contentDescription ?: userProfile.displayName,

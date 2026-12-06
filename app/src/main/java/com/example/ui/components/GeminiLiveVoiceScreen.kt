@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +60,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,11 +73,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
@@ -803,157 +807,181 @@ fun GeminiLiveVoiceScreen(
                     }
                 }
 
-                // 6. Gemini Live Bottom Control Dock (Speaker, Keyboard, Mic, Speak/Resume, Pause, End Call)
-                Row(
+                // 6. Centered Gemini Live Bottom Control Dock (Left: Speaker, Keyboard | Center: Mic | Right: Play, Pause, End Call)
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 6.dp)
                 ) {
-                    IconButton(
-                        onClick = { onToggleSpeakerMute() },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (isSpeakerMuted) Color(0x33DC2626) else pillBgColor)
-                            .border(1.dp, if (isSpeakerMuted) Color(0xFFDC2626) else Color.White.copy(alpha = 0.16f), CircleShape)
-                            .testTag("gemini_live_speaker_mute_button")
-                    ) {
-                        Icon(
-                            imageVector = if (isSpeakerMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Mute/Unmute Speaker",
-                            tint = if (isSpeakerMuted) Color(0xFFF87171) else Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    val isUltraCompactDock = maxWidth < 365.dp
+                    val sideBtnWidth = if (isUltraCompactDock) 42.dp else 46.dp
+                    val sideGroupGap = if (isUltraCompactDock) 4.dp else 6.dp
 
-                    IconButton(
-                        onClick = { showKeyboardInput = !showKeyboardInput },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (showKeyboardInput) Color(0xFF1F1F23) else pillBgColor)
-                            .border(1.dp, if (showKeyboardInput) Color(0xFFF3F4F6) else Color.White.copy(alpha = 0.22f), CircleShape)
-                            .testTag("gemini_live_keyboard_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Keyboard,
-                            contentDescription = "Keyboard Input",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Box(contentAlignment = Alignment.Center) {
-                        if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) {
-                            Box(
-                                modifier = Modifier
-                                    .size(66.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.16f))
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                if (isNativeLiveConnected) {
-                                    onToggleMicMute()
-                                } else if (voiceCallState == VoiceCallState.LISTENING) {
-                                    onStopListening()
-                                } else {
-                                    onStartListening()
-                                }
-                            },
-                            modifier = Modifier
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        isMicMuted -> Color(0xFF1F1F1F)
-                                        voiceCallState == VoiceCallState.LISTENING -> Color(0xFFF3F4F6)
-                                        else -> pillBgColor
-                                    }
-                                )
-                                .border(
-                                    2.dp,
-                                    if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) Color.White else Color(0xFFF3F4F6).copy(alpha = 0.68f),
-                                    CircleShape
-                                )
-                                .testTag("gemini_live_mic_action")
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (isMicMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                                contentDescription = if (isArabic) "تشغيل أو إيقاف الميكروفون" else "Mic Action",
-                                tint = if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) Color.Black else Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onSpeakOrResume,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) {
-                                    RoyalGold.copy(alpha = 0.28f)
-                                } else {
-                                    pillBgColor
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { onToggleSpeakerMute() },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSpeakerMuted) Color(0x33DC2626) else pillBgColor)
+                                        .border(1.dp, if (isSpeakerMuted) Color(0xFFDC2626) else Color.White.copy(alpha = 0.16f), CircleShape)
+                                        .testTag("gemini_live_speaker_mute_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSpeakerMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                        contentDescription = "Mute/Unmute Speaker",
+                                        tint = if (isSpeakerMuted) Color(0xFFF87171) else Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
-                            )
-                            .border(
-                                1.2.dp,
-                                if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) RoyalGoldLight else RoyalGold.copy(alpha = 0.6f),
-                                CircleShape
-                            )
-                            .testTag("gemini_live_speak_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = if (isArabic) "تشغيل أو استكمال الكلام" else "Speak or Resume",
-                            tint = RoyalGoldLight,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
 
-                    IconButton(
-                        onClick = onPauseSpeaking,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (isSpeechPaused) RoyalGold.copy(alpha = 0.25f) else pillBgColor)
-                            .border(
-                                1.dp,
-                                if (isSpeechPaused) RoyalGoldLight else Color.White.copy(alpha = 0.22f),
-                                CircleShape
-                            )
-                            .testTag("gemini_live_pause_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Pause,
-                            contentDescription = if (isArabic) "إيقاف الكلام مؤقتاً" else "Pause Speaking",
-                            tint = if (isSpeechPaused) RoyalGoldLight else Color.White,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
+                                IconButton(
+                                    onClick = { showKeyboardInput = !showKeyboardInput },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (showKeyboardInput) Color(0xFF1F1F23) else pillBgColor)
+                                        .border(1.dp, if (showKeyboardInput) Color(0xFFF3F4F6) else Color.White.copy(alpha = 0.22f), CircleShape)
+                                        .testTag("gemini_live_keyboard_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Keyboard,
+                                        contentDescription = "Keyboard Input",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
 
-                    IconButton(
-                        onClick = onEndCall,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFDC2626))
-                            .border(1.dp, Color(0xFFEF4444), CircleShape)
-                            .testTag("gemini_live_end_call")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CallEnd,
-                            contentDescription = "End Live Call",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
+                            Box(contentAlignment = Alignment.Center) {
+                                if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.16f))
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        if (isNativeLiveConnected) {
+                                            onToggleMicMute()
+                                        } else if (voiceCallState == VoiceCallState.LISTENING) {
+                                            onStopListening()
+                                        } else {
+                                            onStartListening()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .size(58.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isMicMuted -> Color(0xFF1F1F1F)
+                                                voiceCallState == VoiceCallState.LISTENING -> Color(0xFFF3F4F6)
+                                                else -> pillBgColor
+                                            }
+                                        )
+                                        .border(
+                                            2.dp,
+                                            if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) Color.White else Color(0xFFF3F4F6).copy(alpha = 0.68f),
+                                            CircleShape
+                                        )
+                                        .testTag("gemini_live_mic_action")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isMicMuted) Icons.Default.MicOff else Icons.Default.Mic,
+                                        contentDescription = if (isArabic) "تشغيل أو إيقاف الميكروفون" else "Mic Action",
+                                        tint = if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) Color.Black else Color.White,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(sideGroupGap, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = onSpeakOrResume,
+                                    modifier = Modifier
+                                        .width(sideBtnWidth)
+                                        .height(48.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) {
+                                                RoyalGold.copy(alpha = 0.28f)
+                                            } else {
+                                                pillBgColor
+                                            }
+                                        )
+                                        .border(
+                                            1.2.dp,
+                                            if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) RoyalGoldLight else RoyalGold.copy(alpha = 0.6f),
+                                            CircleShape
+                                        )
+                                        .testTag("gemini_live_speak_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = if (isArabic) "تشغيل أو استكمال الكلام" else "Speak or Resume",
+                                        tint = RoyalGoldLight,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = onPauseSpeaking,
+                                    modifier = Modifier
+                                        .width(sideBtnWidth)
+                                        .height(48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSpeechPaused) RoyalGold.copy(alpha = 0.25f) else pillBgColor)
+                                        .border(
+                                            1.dp,
+                                            if (isSpeechPaused) RoyalGoldLight else Color.White.copy(alpha = 0.22f),
+                                            CircleShape
+                                        )
+                                        .testTag("gemini_live_pause_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Pause,
+                                        contentDescription = if (isArabic) "إيقاف الكلام مؤقتاً" else "Pause Speaking",
+                                        tint = if (isSpeechPaused) RoyalGoldLight else Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = onEndCall,
+                                    modifier = Modifier
+                                        .width(sideBtnWidth)
+                                        .height(48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFDC2626))
+                                        .border(1.dp, Color(0xFFEF4444), CircleShape)
+                                        .testTag("gemini_live_end_call")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CallEnd,
+                                        contentDescription = "End Live Call",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 }

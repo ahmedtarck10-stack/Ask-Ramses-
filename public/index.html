@@ -69,7 +69,7 @@
 
   <!-- Critical Black Shell (Zero Flash Before External CSS) -->
   <style>html,body{margin:0;background:#000000;color:#f5f5f7;}</style>
-  <link rel="stylesheet" href="./styles.css?v=20261209" />
+  <link rel="stylesheet" href="./styles.css?v=20261211" />
 
   <!-- Non-blocking Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -121,10 +121,6 @@
         <button id="mobileCcTriggerBtn" class="circle-btn mobile-cc-trigger" type="button" aria-label="Open Control Center" aria-controls="desktopControlCenter" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
-        <button id="desktopInstallBtn" class="topbar-install-pill hidden" type="button" aria-label="Install Ask Ramses App" title="تثبيت التطبيق • Install App">
-          <span aria-hidden="true">📲</span>
-          <span data-i18n="installShort">تثبيت</span>
-        </button>
       </div>
 
       <button id="desktopBrandModelBtn" class="brand-title-capsule" type="button" aria-label="Ask Ramses — Select AI Model" aria-haspopup="dialog" aria-controls="modelSelectorModal">
@@ -135,9 +131,12 @@
 
       <div class="top-actions">
         <button id="desktopFullscreenBtn" class="circle-btn desktop-only-btn" type="button" aria-label="Fullscreen" title="ملء الشاشة">⛶</button>
-        <button id="desktopExpandChatBtn" class="circle-btn" type="button" aria-label="Expand Chat" title="توسيع المحادثة / إظهار المجسم">⇔</button>
-        <button id="desktopProfileAuthBtn" class="circle-btn" type="button" title="Account & AI Studio Key" aria-label="Account & AI Studio Key">
-          <span id="desktopProfileBadge">👤</span>
+        <button id="desktopProfileAuthBtn" class="circle-btn profile-avatar-btn" type="button" title="Account & AI Studio Key" aria-label="Account & AI Studio Key">
+          <span id="desktopProfileBadge" class="profile-badge-inner">
+            <svg class="profile-silhouette-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
+            </svg>
+          </span>
         </button>
       </div>
     </header>
@@ -175,13 +174,6 @@
 
       <!-- Column 2: Frameless 3D GLB Stage -->
       <section id="heroStageSection" class="center-stage" aria-label="3D GLB Model Stage">
-        <div class="stage-top-bar">
-          <div class="stage-status-chip">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span id="desktopStageStatusText">GLB STAGE READY</span>
-          </div>
-        </div>
-
         <div id="glb-canvas-container" dir="ltr">
           <div class="stage-ambient-halo" aria-hidden="true"></div>
           <model-viewer
@@ -234,6 +226,7 @@
       <section class="chat-panel liquid-glass" aria-label="Chat with Ask Ramses">
         <div class="chat-header">
           <span class="chat-header-title">Chat with <strong>Ask Ramses</strong></span>
+          <button id="desktopExpandChatBtn" class="circle-btn chat-expand-btn" type="button" aria-label="Expand Chat" aria-expanded="false" title="توسيع المحادثة / إظهار المجسم">⇔</button>
         </div>
 
         <div id="desktopChatScroll" class="chat-messages">
@@ -708,18 +701,22 @@
         <input id="liveFileInput" type="file" accept="image/*,.txt,.md,.json,.csv,.pdf,.js,.ts,.py,.html,.css,.kt,.java,.xml" class="hidden" />
 
         <!-- Bottom APK-Style Control Dock -->
-        <div class="live-bottom-dock">
-          <button id="liveSpeakerToggleBtn" class="live-dock-btn" type="button" aria-label="كتم أو تشغيل السماعة" title="كتم / تشغيل السماعة">🔊</button>
-          <button id="liveKeyboardToggleBtn" class="live-dock-btn active" type="button" aria-label="إظهار أو إخفاء الكتابة أثناء المكالمة" title="إظهار / إخفاء الكتابة">⌨️</button>
+        <div class="live-bottom-dock" dir="ltr">
+          <div class="live-dock-side live-dock-left">
+            <button id="liveSpeakerToggleBtn" class="live-dock-btn" type="button" aria-label="كتم أو تشغيل السماعة" title="كتم / تشغيل السماعة">🔊</button>
+            <button id="liveKeyboardToggleBtn" class="live-dock-btn active" type="button" aria-label="إظهار أو إخفاء الكتابة أثناء المكالمة" title="إظهار / إخفاء الكتابة">⌨️</button>
+          </div>
           <button id="liveMicToggleBtn" class="live-dock-mic-btn" type="button" aria-label="تشغيل أو إيقاف الميكروفون" title="الميكروفون (تحدث)">🎙️</button>
-          <button id="liveSpeakBtn" class="live-dock-btn gold" type="button" aria-label="تشغيل أو استكمال كلام رمسيس" title="يتكلم / استكمال">▶️</button>
-          <button id="liveInterruptBtn" class="live-dock-btn" type="button" aria-label="إيقاف الكلام مؤقتاً" title="إيقاف الكلام (Pause)">⏸️</button>
-          <button id="liveEndCallBtn" class="live-dock-end-btn" type="button" aria-label="إنهاء المكالمة الصوتية" title="إنهاء المكالمة">📞</button>
+          <div class="live-dock-side live-dock-right">
+            <button id="liveSpeakBtn" class="live-dock-btn gold" type="button" aria-label="تشغيل أو استكمال كلام رمسيس" title="يتكلم / استكمال">▶️</button>
+            <button id="liveInterruptBtn" class="live-dock-btn" type="button" aria-label="إيقاف الكلام مؤقتاً" title="إيقاف الكلام (Pause)">⏸️</button>
+            <button id="liveEndCallBtn" class="live-dock-end-btn" type="button" aria-label="إنهاء المكالمة الصوتية" title="إنهاء المكالمة">📞</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261209"></script>
+  <script type="module" src="./app.js?v=20261211"></script>
 </body>
 </html>
