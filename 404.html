@@ -2,23 +2,719 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ask Ramses — اسأل رمسيس</title>
-  <meta name="robots" content="noindex, nofollow" />
+  <meta name="application-name" content="Ask Ramses" />
+  <meta name="apple-mobile-web-app-title" content="Ask Ramses" />
+  <meta name="description" content="Ask Ramses (اسأل رمسيس) — منصة ذكاء اصطناعي وتاريخ مصر القديم بتصميم Apple Liquid Glass وحضور الملك رمسيس الثاني ثلاثي الأبعاد وبحث عميق موثق من 18 كتاباً." />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="https://ahmedtarck10-stack.github.io/Ask-Ramses-/" />
-  <link rel="icon" href="/Ask-Ramses-/favicon.ico" sizes="any" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/Ask-Ramses-/public/icons/icon-48.png" />
-  <meta http-equiv="refresh" content="0; url=https://ahmedtarck10-stack.github.io/Ask-Ramses-/" />
-  <style>
-    html,body{margin:0;height:100%;background:#000;color:#f5f5f7;font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;text-align:center}
-    a{color:#d4af37;text-decoration:none;font-weight:600}
-  </style>
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="./sitemap.xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <!-- Crawlable Search & PWA Icons (multiples of 48px for Google Search) -->
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="shortcut icon" href="./favicon.ico" />
+  <link rel="icon" type="image/png" sizes="48x48" href="./public/icons/icon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="./public/icons/icon-96.png" />
+  <link rel="icon" type="image/png" sizes="144x144" href="./public/icons/icon-144.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./public/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./public/icons/apple-touch-icon.png" />
+
+  <!-- Open Graph & Social Meta -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Ask Ramses" />
+  <meta property="og:title" content="Ask Ramses — اسأل رمسيس" />
+  <meta property="og:url" content="https://ahmedtarck10-stack.github.io/Ask-Ramses-/" />
+  <meta property="og:description" content="منصة الذكاء الاصطناعي الملكية بتصميم Apple Black Liquid Glass وحضور الملك رمسيس الثاني ثلاثي الأبعاد وبحث عميق موثق من 18 كتاباً." />
+  <meta property="og:image" content="https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/icon-512.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Ask Ramses — اسأل رمسيس" />
+  <meta name="twitter:description" content="Ask Ramses (اسأل رمسيس) — منصة ذكاء اصطناعي وحضور ثلاثي الأبعاد للملك رمسيس الثاني وبحث عميق من الكتب الأثرية." />
+  <meta name="twitter:image" content="https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/icon-512.png" />
+
+  <!-- Google Search Site Name & Application Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/#website",
+        "name": "Ask Ramses",
+        "alternateName": ["اسأل رمسيس", "Ask Ramses AI"],
+        "url": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/",
+        "image": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/icon-512.png",
+        "description": "Ask Ramses (اسأل رمسيس) — منصة ذكاء اصطناعي وتاريخ مصر القديم بتصميم Apple Liquid Glass وحضور الملك رمسيس الثاني ثلاثي الأبعاد وبحث عميق موثق من 18 كتاباً.",
+        "inLanguage": ["ar", "en"]
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/#app",
+        "name": "Ask Ramses — اسأل رمسيس",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web, Android",
+        "url": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/",
+        "image": "https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/icon-512.png",
+        "description": "Ask Ramses (اسأل رمسيس) — منصة ذكاء اصطناعي وتاريخ مصر القديم بتصميم Apple Liquid Glass وحضور الملك رمسيس الثاني ثلاثي الأبعاد وبحث عميق موثق من 18 كتاباً."
+      }
+    ]
+  }
+  </script>
+
+  <!-- Critical Black Shell (Zero Flash Before External CSS) -->
+  <style>html,body{margin:0;background:#000000;color:#f5f5f7;}</style>
+  <link rel="stylesheet" href="./public/styles.css?v=20261211" />
+
+  <!-- Non-blocking Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </noscript>
+
+  <!-- Deferred GTM (loaded after first paint so startup stays instant) -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-P7XQNNXQ';
+        document.head.appendChild(s);
+      }, 1200);
+    }, { once: true });
+  </script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
-<body>
-  <main>
-    <h1>Ask Ramses — اسأل رمسيس</h1>
-    <p><a href="https://ahmedtarck10-stack.github.io/Ask-Ramses-/">الانتقال إلى الصفحة الرئيسية</a></p>
-  </main>
-  <script>location.replace("https://ahmedtarck10-stack.github.io/Ask-Ramses-/");</script>
+<body class="theme-dark gem-ramses">
+  <!-- Ambient Drifting Apple Liquid Glass Orbs -->
+  <div class="liquid-ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- Dynamic Island Top Notification Banner -->
+  <div id="inAppBanner" class="dynamic-island hidden" role="status" aria-live="polite">
+    <div class="dynamic-island-icon">🔔</div>
+    <div class="dynamic-island-copy">
+      <div id="inAppBannerTitle" class="dynamic-island-title"></div>
+      <div id="inAppBannerMsg" class="dynamic-island-msg"></div>
+    </div>
+    <button id="inAppBannerClose" class="icon-mini-btn" type="button" aria-label="Close">✕</button>
+  </div>
+
+  <!-- Unified Black Liquid Glass Shell (#desktopAppShell) -->
+  <div id="desktopAppShell" class="desktop-app-shell">
+    <!-- 1. Top Bar -->
+    <header class="topbar liquid-glass" role="banner">
+      <div class="top-left-slot">
+        <button id="mobileCcTriggerBtn" class="circle-btn mobile-cc-trigger" type="button" aria-label="Open Control Center" aria-controls="desktopControlCenter" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+
+      <button id="desktopBrandModelBtn" class="brand-title-capsule" type="button" aria-label="Ask Ramses — Select AI Model" aria-haspopup="dialog" aria-controls="modelSelectorModal">
+        <img src="./public/icons/ramses-avatar.jpg" alt="Ask Ramses" class="topbar-brand-logo" width="30" height="30" decoding="async" />
+        <span class="brand-wordmark">Ask <span>Ramses</span></span>
+        <span class="capsule-chevron" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="top-actions">
+        <button id="desktopFullscreenBtn" class="circle-btn desktop-only-btn" type="button" aria-label="Fullscreen" title="ملء الشاشة">⛶</button>
+        <button id="desktopProfileAuthBtn" class="circle-btn profile-avatar-btn" type="button" title="Account & AI Studio Key" aria-label="Account & AI Studio Key">
+          <span id="desktopProfileBadge" class="profile-badge-inner">
+            <svg class="profile-silhouette-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <div id="desktopDrawerBackdrop" class="desktop-drawer-backdrop" aria-hidden="true"></div>
+
+    <!-- 2. 3-Column Workspace + Bottom Composer -->
+    <main id="desktopWorkspace" class="workspace" role="main">
+      <!-- Column 1: Slim Quick Rail + Expandable Android Control Center -->
+      <aside id="desktopControlCenter" class="control-center liquid-glass" aria-label="Control Center">
+        <div class="cc-slim-rail">
+          <button id="ccExpandToggleBtn" class="cc-rail-handle" type="button" aria-label="Expand Control Center" aria-expanded="false" title="مركز التحكم">
+            <span class="cc-pill"></span>
+          </button>
+
+          <nav id="desktopWidgetList" class="nav-list" aria-label="Quick Controls">
+            <button type="button" class="widget-btn active" data-cc-rail="newChat" title="محادثة جديدة / New Chat" aria-label="New Chat"><span class="widget-icon">＋</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="history" title="السجل / History" aria-label="Chat History"><span class="widget-icon">📜</span></button>
+            <button id="ccRailPersonaBtn" type="button" class="widget-btn" data-cc-rail="persona" title="تبديل الشخصية / Switch Persona" aria-label="Switch Persona"><span class="widget-icon">👑</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="liveCall" title="مكالمة صوتية حية / Live Voice Call" aria-label="Live Voice Call"><span class="widget-icon">📞</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="3d" title="تحكم 3D / 3D Controls" aria-label="3D Controls"><span class="widget-icon">🗿</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="rag" title="المكتبة RAG / Knowledge" aria-label="Book Library"><span class="widget-icon">📚</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="quiz" title="اختبار فرعوني / Quiz" aria-label="Pharaonic Quiz"><span class="widget-icon">🏛️</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="theme" title="المظهر / Theme" aria-label="Toggle Theme"><span class="widget-icon">🌓</span></button>
+            <button type="button" class="widget-btn" data-cc-rail="lang" title="اللغة / Language" aria-label="Switch Language"><span class="widget-icon">🌐</span></button>
+          </nav>
+
+          <div class="cc-bottom-status" title="Online">
+            <span class="gold-pulse" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div id="androidControlCenterBody" class="cc-android-drawer"></div>
+      </aside>
+
+      <!-- Column 2: Frameless 3D GLB Stage -->
+      <section id="heroStageSection" class="center-stage" aria-label="3D GLB Model Stage">
+        <div id="glb-canvas-container" dir="ltr">
+          <div class="stage-ambient-halo" aria-hidden="true"></div>
+          <model-viewer
+            id="ramsesModelViewer"
+            dir="ltr"
+            alt="King Ramses II 3D Model"
+            loading="eager"
+            reveal="auto"
+            autoplay
+            animation-name="Idle_Normal"
+            animation-crossfade-duration="150"
+            camera-controls
+            disable-pan
+            disable-zoom
+            touch-action="pan-y"
+            environment-image="neutral"
+            shadow-intensity="0.85"
+            exposure="1.26"
+            camera-target="0m 0.925m 0m"
+            camera-orbit="0deg 84deg 4.05m"
+            min-camera-orbit="auto 78deg 4.05m"
+            max-camera-orbit="auto 88deg 4.05m"
+            field-of-view="24deg"
+            min-field-of-view="24deg"
+            max-field-of-view="24deg"
+            interaction-prompt="none">
+            <div slot="poster" class="model-poster-loader" aria-hidden="true">
+              <span class="model-loader-ring"></span>
+            </div>
+          </model-viewer>
+
+          <div id="desktopGeminiOrb" class="desktop-gemini-orb hidden" dir="auto" aria-hidden="true">
+            <div class="gemini-orb-ring">
+              <div class="gemini-orb-core">✦</div>
+            </div>
+            <h2 class="gemini-hero-title">Gemini Blue</h2>
+            <p class="gemini-hero-sub" data-i18n="geminiHeroSub">مساعد ذكاء اصطناعي عام للبرمجة، الكتابة، والبحث السريع والعميق</p>
+          </div>
+        </div>
+
+        <div id="desktopVoiceCallHud" class="voice-call-hud" role="status" aria-live="polite">
+          <span class="hud-dot" aria-hidden="true"></span>
+          <div class="hud-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <span id="desktopHudLabel" class="hud-label">Voice Call Active</span>
+          <button id="desktopEndVoiceHudBtn" class="hud-end-btn" type="button">إنهاء</button>
+        </div>
+      </section>
+
+      <!-- Column 3: Chat Panel -->
+      <section class="chat-panel liquid-glass" aria-label="Chat with Ask Ramses">
+        <div class="chat-header">
+          <span class="chat-header-title">Chat with <strong>Ask Ramses</strong></span>
+          <button id="desktopExpandChatBtn" class="circle-btn chat-expand-btn" type="button" aria-label="Expand Chat" aria-expanded="false" title="توسيع المحادثة / إظهار المجسم">⇔</button>
+        </div>
+
+        <div id="desktopChatScroll" class="chat-messages">
+          <div id="desktopHistoryTopBanner" class="history-top-banner hidden">
+            <button id="desktopHistoryBannerBtn" class="history-banner-pill" type="button">
+              <span>📜</span>
+              <span id="desktopHistoryBannerText">محفوظة محلياً • عرض الأرشيف</span>
+            </button>
+          </div>
+
+          <div id="desktopStarterView" class="empty-state" data-nosnippet>
+            <h2 data-i18n="askRamsesGem">اسأل رمسيس</h2>
+            <p data-i18n="starterGreeting">تحدث أو اكتب لرمسيس لمساعدتك، أو ابدأ بسؤال:</p>
+            <div class="starter-quick-bar" style="justify-content:center;margin-bottom:10px;">
+              <button id="starterGuestOauthBtn" class="glass-action-btn gold-tint" type="button" data-i18n="guestOneTapBtn">أضف مفتاحك المجاني (1.5M توكن)</button>
+              <button id="starterWidgetsBtn" class="glass-action-btn" type="button" data-i18n="widgetsOpenBtn">ويدجتس تفاعلية (6)</button>
+            </div>
+            <div id="desktopStarterChips" class="desktop-starter-chips"></div>
+          </div>
+
+          <div id="desktopMessagesList" class="messages-list"></div>
+        </div>
+
+        <button id="desktopScrollToBottomBtn" class="scroll-to-bottom-btn hidden" type="button" aria-label="Scroll to bottom" title="الانتقال إلى الأسفل">↓</button>
+      </section>
+
+      <!-- Bottom Composer Bar (Cols 2..3) -->
+      <footer class="bottom-composer liquid-glass">
+        <div class="plus-container">
+          <button id="desktopPlusBtn" class="composer-btn btn-plus" type="button" aria-label="More Actions" title="إضافات">＋</button>
+          <div id="desktopPlusMenu" class="plus-menu" role="menu">
+            <button type="button" data-action="research">🔬 <span data-i18n="deepResearchOptTitle">بحث عميق شامل (Deep Research)</span></button>
+            <button type="button" data-action="image">🖼️ <span data-i18n="attachImageOptTitle">إرفاق صورة للتحليل البصري</span></button>
+            <button type="button" data-action="book">📄 <span data-i18n="uploadBookOptTitle">إضافة كتاب / ملف لـ RAG</span></button>
+            <button type="button" data-action="glb">🗿 <span>تحميل نموذج .GLB</span></button>
+          </div>
+        </div>
+
+        <button id="desktopDeepResearchBtn" class="composer-btn composer-mode-chip" type="button" aria-pressed="false" title="Deep Research">
+          <span>🔬</span>
+          <span class="composer-chip-label" data-i18n="deepResearchShort">بحث عميق</span>
+        </button>
+
+        <button id="desktopUploadImageBtn" class="composer-btn composer-mode-chip" type="button" title="Attach Image">
+          <span>🖼️</span>
+          <span class="composer-chip-label" data-i18n="imageShort">صورة</span>
+        </button>
+
+        <div id="desktopAttachedBadge" class="desktop-attached-badge hidden">
+          <img id="desktopAttachedThumb" src="" alt="Preview" />
+          <button id="desktopClearImgBtn" type="button" aria-label="Remove Image">✕</button>
+        </div>
+
+        <span class="composer-divider" aria-hidden="true"></span>
+
+        <input
+          id="desktopMessageInput"
+          class="composer-input"
+          type="text"
+          enterkeyhint="send"
+          placeholder="اسأل رمسيس عن أي شيء..."
+          aria-label="Message input" />
+
+        <button id="desktopMicBtn" class="composer-btn btn-mic" type="button" aria-label="Voice Input" title="صوت">🎙</button>
+
+        <button id="desktopVoiceWaveBtn" class="btn-voice-wave" type="button" aria-label="Live Voice Call" aria-pressed="false" title="مكالمة صوتية حية (Live)">
+          <svg class="wave-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line class="w-bar w-bar-1" x1="4" y1="9" x2="4" y2="15" />
+            <line class="w-bar w-bar-2" x1="8" y1="6" x2="8" y2="18" />
+            <line class="w-bar w-bar-3" x1="12" y1="4" x2="12" y2="20" />
+            <line class="w-bar w-bar-4" x1="16" y1="6" x2="16" y2="18" />
+            <line class="w-bar w-bar-5" x1="20" y1="9" x2="20" y2="15" />
+          </svg>
+        </button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Hidden File Pickers -->
+  <input id="imageFileInput" type="file" accept="image/*" class="hidden" />
+  <input id="bookFileInput" type="file" accept=".txt,.md,.json,.csv,.pdf" multiple class="hidden" />
+  <input id="desktopGlbFileInput" type="file" accept=".glb,.gltf" class="hidden" />
+
+  <!-- Frosted Modals Container -->
+  <div id="modalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" data-nosnippet>
+    <!-- 1. Plus Action Menu -->
+    <div id="plusMenuModal" class="frosted-modal compact hidden">
+      <div class="modal-header">
+        <h3 data-i18n="plusMenuTitle">إضافات رمسيس المتقدمة</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button">✕</button>
+      </div>
+      <div class="modal-options-list">
+        <button id="plusDeepResearchOption" class="dense-option-card" type="button">
+          <span class="opt-icon">🔬</span>
+          <div>
+            <strong data-i18n="deepResearchOptTitle">بحث عميق شامل (Deep Research)</strong>
+            <small data-i18n="deepResearchOptDesc">أولوية الكتب الأثرية والملفات المرفوعة + تقارير وجداول مقارنة</small>
+          </div>
+        </button>
+        <button id="plusAttachImageOption" class="dense-option-card" type="button">
+          <span class="opt-icon">🖼️</span>
+          <div>
+            <strong data-i18n="attachImageOptTitle">إرفاق صورة للتحليل البصري</strong>
+            <small data-i18n="attachImageOptDesc">تحليل الآثار أو النقوش أو الصور بالذكاء الاصطناعي</small>
+          </div>
+        </button>
+        <button id="plusUploadBookOption" class="dense-option-card" type="button">
+          <span class="opt-icon">📄</span>
+          <div>
+            <strong data-i18n="uploadBookOptTitle">إضافة كتاب / ملف لـ RAG</strong>
+            <small data-i18n="uploadBookOptDesc">استيعاب ملفات الكتب والمستندات محلياً لاستخدامها في البحث</small>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. Model Selector Modal -->
+    <div id="modelSelectorModal" class="frosted-modal compact hidden">
+      <div class="modal-header">
+        <h3 data-i18n="selectModelTitle">اختر محرك الذكاء</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-options-list">
+        <button class="dense-option-card model-option" data-model="gemini-4-hydrogen" type="button">
+          <span class="opt-icon" aria-hidden="true">⚛️</span>
+          <div>
+            <strong>Gemini 4 Hydrogen</strong>
+            <small data-i18n="modelHydrogenDesc">نموذج الجيل الرابع الفائق للتحليل العميق، الرؤية البصرية، والسرعة العالية</small>
+          </div>
+        </button>
+        <button class="dense-option-card model-option" data-model="gemini-3.1-flash-lite" type="button">
+          <span class="opt-icon" aria-hidden="true">⚡</span>
+          <div>
+            <strong>Gemini 3.1 Flash Lite</strong>
+            <small data-i18n="modelFastDesc">استجابة فائقة السرعة للمحادثات اليومية والحية</small>
+          </div>
+        </button>
+        <button class="dense-option-card model-option" data-model="gemini-3.8-flash" type="button">
+          <span class="opt-icon" aria-hidden="true">🧠</span>
+          <div>
+            <strong>Gemini 3.8 Flash</strong>
+            <small data-i18n="modelDeepDesc">تفكير أعمق للتحليل التاريخي والبحث العميق والبرمجة</small>
+          </div>
+        </button>
+        <button class="dense-option-card model-option" data-model="gemini-2.5-flash" type="button">
+          <span class="opt-icon" aria-hidden="true">💎</span>
+          <div>
+            <strong>Gemini 2.5 Flash (Stable)</strong>
+            <small data-i18n="modelStableDesc">نسخة قياسية مستقرة مع توافق واسع مع مفاتيح API</small>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Personal Google AI Studio Key (1.5M/day) & Optional Cloud Sync Modal -->
+    <div id="accountApiModal" class="frosted-modal wide-account hidden">
+      <div class="modal-header compact-header">
+        <h3 data-i18n="accountModalTitle">الحساب ومفتاح Google AI Studio</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body compact-account-body">
+        <div id="autoAiStatusBox" class="status-box status-active-ai compact-status-bar">
+          <div class="status-title-row">
+            <span id="autoAiBadgeDot" class="pulse-dot"></span>
+            <strong id="autoAiTitle" data-i18n="autoAiActiveTitle">1.5M توكن يومياً من حسابك الشخصي مجاناً</strong>
+          </div>
+        </div>
+
+        <div class="modal-section compact-key-section">
+          <div class="api-key-steps-grid">
+            <a id="openAiStudioKeyBtn" class="glass-action-btn gold-tint api-key-step-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" data-i18n="openAiStudioBtn">🔗 1. إنشاء مفتاح (AI Studio)</a>
+            <button id="autoPasteApiKeyBtn" class="glass-action-btn" type="button" data-i18n="autoPasteKeyBtn">📋 2. لصق وتفعيل فوري</button>
+          </div>
+          <div class="api-key-input-row">
+            <input id="apiKeyInput" type="password" class="glass-input" autocomplete="off" spellcheck="false" placeholder="AIzaSy..." dir="ltr" aria-label="Google AI Studio API Key" />
+            <button id="toggleApiKeyVisibilityBtn" class="icon-mini-btn" type="button" aria-label="Show or hide API key" title="إظهار / إخفاء">👁️</button>
+            <button id="saveApiKeyBtn" class="glass-action-btn gold-tint" type="button" data-i18n="saveKeyBtn">💾 حفظ</button>
+            <button id="clearApiKeyBtn" class="glass-action-btn hidden" type="button" data-i18n="clearKeyBtn">🗑️</button>
+          </div>
+        </div>
+
+        <div class="modal-section compact-sync-row">
+          <div id="webAuthStatusBox" class="status-box compact-auth-pill">
+            <span id="webAuthStatusText" data-i18n="guestStatus">مزامنة السحابة (اختياري عبر Google)</span>
+          </div>
+          <button id="googleSignInWebBtn" class="glass-action-btn" type="button" data-i18n="googleOAuthSignInBtn">☁️ دخول Google</button>
+          <button id="googleSignOutWebBtn" class="glass-action-btn hidden" type="button" data-i18n="signOutBtn">خروج</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Chat History Archive Modal -->
+    <div id="historyModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="royalHistoryTitle">سجل المحادثات الملكي</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <input id="historySearchInput" type="search" class="glass-input" placeholder="ابحث داخل عناوين ونصوص المحادثات..." />
+        <div id="historyArchiveList" class="archive-list"></div>
+      </div>
+    </div>
+
+    <!-- 6. Knowledge & 18-Book RAG Hub Modal -->
+    <div id="knowledgeModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="knowledgeHubTitle">مكتبة الكتب الأثرية والـ RAG (18+ كتاباً)</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-actions-row">
+          <button id="uploadBookModalBtn" class="glass-action-btn gold-tint" type="button" data-i18n="addCustomBookBtn">＋ رفع كتاب أو ملف نصي / PDF</button>
+        </div>
+        <div id="ragBooksList" class="books-list"></div>
+      </div>
+    </div>
+
+    <!-- 7. Pharaonic Quiz Modal -->
+    <div id="quizModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="quizModalTitle">مسابقة رمسيس الفرعونية</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button">✕</button>
+      </div>
+      <div id="quizBody" class="modal-body"></div>
+    </div>
+
+    <!-- 8. Bookmarks Modal -->
+    <div id="bookmarksModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="bookmarksModalTitle">المحفوظات والاقتباسات الملكية</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button">✕</button>
+      </div>
+      <div id="bookmarksList" class="modal-body"></div>
+    </div>
+
+    <!-- 8b. Interactive Liquid Glass Widgets Hub (6 Live Interactive Widgets) -->
+    <div id="widgetsModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="widgetsModalTitle">🧩 مركز الويدجتس التفاعلية (Ask Ramses)</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="widgets-grid">
+          <!-- Widget 1: Personal Google AI Studio Key Quota (1.5M/day) -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wOauthTitle">🔑 مفتاح Gemini الشخصي (1.5M/يوم)</strong>
+              <span id="wOauthBadge" class="perm-badge">Guest</span>
+            </div>
+            <p id="wOauthDesc" class="widget-desc"></p>
+            <div class="widget-actions">
+              <button id="wOauthConnectBtn" class="glass-action-btn gold-tint" type="button"></button>
+              <button id="wOauthDeepBtn" class="glass-action-btn" type="button" data-i18n="wDeepResearchBtn">🔬 بحث عميق</button>
+            </div>
+          </article>
+
+          <!-- Widget 2: Live Pharaonic Trivia Quiz -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wQuizTitle">🏛️ مسابقة رمسيس الحية</strong>
+              <span id="wQuizScore" class="perm-badge granted">🏆 0</span>
+            </div>
+            <div id="wQuizQuestion" class="widget-question"></div>
+            <div id="wQuizOptions" class="widget-quiz-opts"></div>
+            <div class="widget-quiz-foot">
+              <span id="wQuizFeedback" class="widget-feedback"></span>
+              <button id="wQuizNextBtn" class="glass-action-btn subtle" type="button" data-i18n="wNextBtn">التالي ↻</button>
+            </div>
+          </article>
+
+          <!-- Widget 3: Quick-Ask & Voice Carousel -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wAskTitle">⚡ سؤال سريع وصوت حي</strong>
+              <div class="widget-pager">
+                <button id="wPromptPrevBtn" class="icon-mini-btn" type="button" aria-label="Previous prompt">‹</button>
+                <button id="wPromptNextBtn" class="icon-mini-btn" type="button" aria-label="Next prompt">›</button>
+              </div>
+            </div>
+            <div id="wPromptText" class="widget-highlight-box"></div>
+            <div class="widget-actions">
+              <button id="wPromptSendBtn" class="glass-action-btn gold-tint" type="button" data-i18n="wAskNowBtn">🚀 اسأل الآن</button>
+              <button id="wPromptMicBtn" class="glass-action-btn" type="button">🎙️</button>
+              <button id="wPromptLiveBtn" class="glass-action-btn" type="button">📞 Live</button>
+            </div>
+          </article>
+
+          <!-- Widget 4: Royal Wisdom + TTS Speak -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wWisdomTitle">📜 حكمة اليوم والصوت الملكي</strong>
+              <button id="wWisdomNextBtn" class="glass-action-btn subtle" type="button" data-i18n="wNextWisdomBtn">حكمة أخرى ↻</button>
+            </div>
+            <div id="wWisdomText" class="widget-highlight-box"></div>
+            <div class="widget-actions">
+              <button id="wWisdomSpeakBtn" class="glass-action-btn gold-tint" type="button" data-i18n="wSpeakBtn">🔊 استمع</button>
+              <button id="wWisdomAskBtn" class="glass-action-btn" type="button" data-i18n="wExplainBtn">✨ اشرحها</button>
+            </div>
+          </article>
+
+          <!-- Widget 5: Smart AI Control Deck -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wDeckTitle">🎛️ لوحة تحكم الذكاء</strong>
+              <span id="wDeckModelTag" class="perm-badge"></span>
+            </div>
+            <div class="widget-deck-stack">
+              <button id="wPersonaToggleBtn" class="glass-action-btn full-width" type="button"></button>
+              <button id="wModelCycleBtn" class="glass-action-btn full-width" type="button"></button>
+              <button id="wSearchToggleBtn" class="glass-action-btn full-width" type="button"></button>
+            </div>
+          </article>
+
+          <!-- Widget 6: Royal Focus Pomodoro Timer + 3D/RAG Explorer -->
+          <article class="widget-card">
+            <div class="widget-card-head">
+              <strong data-i18n="wTimerTitle">⏱️ مؤقت التركيز والمكتبة</strong>
+              <button id="wTimerModeBtn" class="glass-action-btn subtle" type="button">25m / 5m</button>
+            </div>
+            <div id="wTimerDisplay" class="widget-timer-readout" dir="ltr">25:00</div>
+            <div class="widget-actions">
+              <button id="wTimerStartBtn" class="glass-action-btn gold-tint" type="button">▶</button>
+              <button id="wTimerResetBtn" class="glass-action-btn" type="button">↺</button>
+              <button id="wOpenRagBtn" class="glass-action-btn" type="button">📚 RAG</button>
+              <button id="wOpenBookmarksBtn" class="glass-action-btn" type="button">🔖</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. In-App AI Dev Studio Modal -->
+    <div id="devStudioModal" class="frosted-modal wide hidden">
+      <div class="modal-header">
+        <h3 data-i18n="devStudioModalTitle">استوديو التطوير الذاتي (AI Dev Studio)</h3>
+        <button class="icon-mini-btn modal-close-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="slider-group">
+          <label class="field-label">
+            <span data-i18n="bookWeightLabel">أولوية الكتب في البحث العميق</span>:
+            <strong id="devBookWeightVal">85%</strong>
+          </label>
+          <input id="devBookWeightRange" type="range" min="50" max="95" value="85" />
+        </div>
+        <div class="slider-group">
+          <label class="field-label">
+            <span data-i18n="maxChunksLabel">عدد المقاطع المسترجعة</span>:
+            <strong id="devMaxChunksVal">24</strong>
+          </label>
+          <input id="devMaxChunksRange" type="range" min="8" max="32" value="24" />
+        </div>
+        <div class="slider-group">
+          <label class="field-label">
+            <span data-i18n="blueIntensityLabel">شدة اللون الأزرق لوضع Gemini</span>:
+            <strong id="devBlueIntensityVal">85%</strong>
+          </label>
+          <input id="devBlueIntensityRange" type="range" min="30" max="100" value="85" />
+        </div>
+        <div class="slider-group">
+          <label class="field-label" for="devCustomPromptInput" data-i18n="customDirectiveLabel">توجيه إضافي دائم لشخصية الذكاء الاصطناعي</label>
+          <textarea id="devCustomPromptInput" rows="3" class="glass-input" placeholder="مثال: أرفق دائماً جدولاً مقارناً وتوثيقاً دقيقاً للصفحات..."></textarea>
+        </div>
+        <div class="modal-actions-row">
+          <button id="saveDevStudioBtn" class="glass-action-btn gold-tint" type="button" data-i18n="saveDevSettings">حفظ وتطبيق فوري</button>
+          <button id="resetDevStudioBtn" class="glass-action-btn" type="button" data-i18n="resetDevSettings">استعادة الافتراضي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Fullscreen APK-Style Gemini Live Bidirectional Voice + 3D Ramses + In-Call Chat & File Analysis -->
+    <div id="geminiLiveModal" class="frosted-modal live-fullscreen-modal hidden">
+      <div class="live-shell">
+        <!-- Top Bar -->
+        <div class="live-top-bar">
+          <button id="liveCloseBtn" class="live-circle-btn modal-close-btn" type="button" aria-label="Close Live Call">✕</button>
+
+          <div id="liveTimerPill" class="live-timer-pill">
+            <span id="liveModeDot" class="live-status-dot"></span>
+            <span id="liveModeBadge">Live • <span id="liveCallTimer">00:00</span></span>
+          </div>
+
+          <div class="live-top-actions">
+            <button id="liveGenderToggleBtn" class="live-mini-pill" type="button" aria-label="Toggle Voice Gender">👨 رجل</button>
+            <button id="liveLangToggleBtn" class="live-mini-pill" type="button" aria-label="Toggle Language">🇪🇬 عربي</button>
+          </div>
+        </div>
+
+        <!-- Centerpiece: 3D Ramses .GLB Model (Pure Black) OR Gemini Sparkle Orb -->
+        <div class="live-center-stage">
+          <div id="liveRamsesStage" class="live-3d-stage" dir="ltr">
+            <model-viewer
+              id="liveRamsesModelViewer"
+              dir="ltr"
+              alt="King Ramses II Live 3D Model"
+              loading="lazy"
+              reveal="auto"
+              autoplay
+              animation-name="Idle_Normal"
+              animation-crossfade-duration="350"
+              camera-controls
+              disable-pan
+              disable-zoom
+              touch-action="pan-y"
+              environment-image="neutral"
+              shadow-intensity="0.9"
+              exposure="1.28"
+              camera-target="0m 0.925m 0m"
+              camera-orbit="0deg 84deg 4.15m"
+              min-camera-orbit="auto 78deg 4.15m"
+              max-camera-orbit="auto 88deg 4.15m"
+              field-of-view="24deg"
+              min-field-of-view="24deg"
+              max-field-of-view="24deg"
+              interaction-prompt="none">
+              <div slot="poster" class="model-poster-loader" aria-hidden="true">
+                <span class="model-loader-ring"></span>
+              </div>
+            </model-viewer>
+          </div>
+
+          <div id="liveOrbVisual" class="live-orb-showcase hidden" aria-hidden="true">
+            <div class="live-orb-halo">
+              <div class="gemini-orb-ring live-orb-core-ring">
+                <div class="gemini-orb-core">✦</div>
+              </div>
+            </div>
+            <div class="live-orb-caption">Gemini Live</div>
+          </div>
+
+          <!-- 7-Bar Audio Frequency Equalizer -->
+          <div id="liveEqualizerBars" class="live-equalizer idle" aria-hidden="true">
+            <span class="eq-bar b1"></span>
+            <span class="eq-bar b2"></span>
+            <span class="eq-bar b3"></span>
+            <span class="eq-bar b4"></span>
+            <span class="eq-bar b5"></span>
+            <span class="eq-bar b6"></span>
+            <span class="eq-bar b7"></span>
+          </div>
+        </div>
+
+        <!-- Scrollable Live Transcript & Multimodal Response Card -->
+        <div id="liveTranscriptCard" class="live-response-card">
+          <div id="liveUserTranscript" class="live-user-echo hidden"></div>
+          <div id="liveStatusText" class="live-status-line" role="status" aria-live="polite">جاهز للمكالمة الحية...</div>
+          <div id="liveTranscriptText" class="live-transcript-body" aria-live="polite">تحدّث مباشرة بصوت حي، أو اكتب رسالتك أو أرفق صورة / ملفاً بالأسفل لتحليله فوراً أثناء المكالمة.</div>
+        </div>
+
+        <!-- Horizontal Quick Prompt Chips -->
+        <div id="liveQuickPromptsRow" class="live-quick-prompts"></div>
+
+        <!-- In-Call ChatGPT-Style Chat + File/Image Composer -->
+        <div id="liveComposerWrap" class="live-composer-wrap">
+          <div id="liveAttachedPill" class="live-attached-pill hidden">
+            <img id="liveAttachedThumb" class="hidden" src="" alt="Attached file preview" />
+            <span id="liveAttachedLabel"></span>
+            <button id="clearLiveAttachmentBtn" type="button" aria-label="Remove attachment">✕</button>
+          </div>
+
+          <form id="liveComposerForm" class="live-input-bar">
+            <button id="liveAttachFileBtn" class="live-bar-btn" type="button" aria-label="Attach image or file during call" title="إرفاق صورة أو ملف للتحليل">📎</button>
+            <textarea
+              id="liveChatInput"
+              rows="1"
+              enterkeyhint="send"
+              placeholder="اكتب لرمسيس أو أرفق ملفاً أثناء المكالمة..."
+              aria-label="In-call message input"></textarea>
+            <button id="liveSendTextBtn" class="live-send-btn" type="submit" aria-label="Send during live call">↑</button>
+          </form>
+        </div>
+        <input id="liveFileInput" type="file" accept="image/*,.txt,.md,.json,.csv,.pdf,.js,.ts,.py,.html,.css,.kt,.java,.xml" class="hidden" />
+
+        <!-- Bottom APK-Style Control Dock -->
+        <div class="live-bottom-dock" dir="ltr">
+          <div class="live-dock-side live-dock-left">
+            <button id="liveSpeakerToggleBtn" class="live-dock-btn" type="button" aria-label="كتم أو تشغيل السماعة" title="كتم / تشغيل السماعة">🔊</button>
+          </div>
+          <button id="liveMicToggleBtn" class="live-dock-mic-btn" type="button" aria-label="تشغيل أو إيقاف الميكروفون" title="الميكروفون (تحدث)">🎙️</button>
+          <div class="live-dock-side live-dock-right">
+            <button id="liveEndCallBtn" class="live-dock-end-btn" type="button" aria-label="إنهاء المكالمة الصوتية" title="إنهاء المكالمة">📞</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./public/app.js?v=20261212"></script>
 </body>
 </html>

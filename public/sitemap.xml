@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://ahmedtarck10-stack.github.io/Ask-Ramses-/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/icon-512.png</image:loc>
+      <image:title>Ask Ramses — اسأل رمسيس</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://ahmedtarck10-stack.github.io/Ask-Ramses-/public/icons/ramses-avatar.jpg</image:loc>
+      <image:title>King Ramses II 3D AI Companion — Ask Ramses</image:title>
+    </image:image>
   </url>
 </urlset>
