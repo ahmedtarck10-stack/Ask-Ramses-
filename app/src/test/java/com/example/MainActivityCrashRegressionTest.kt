@@ -121,39 +121,25 @@ class MainActivityCrashRegressionTest {
         composeTestRule.onNodeWithTag("gemini_live_3d_avatar_container").assertIsDisplayed()
         composeTestRule.onNodeWithTag("ramses_3d_avatar_viewport").assertIsDisplayed()
 
-        // Verify all 6 Live Call bottom dock controls remain visible simultaneously
+        // Verify the simplified 3-button Live Call bottom dock ([Speaker Mute] - [Mic] - [End Call]) and confirm Keyboard/Play/Pause buttons are removed
         composeTestRule.onNodeWithTag("gemini_live_speaker_mute_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_keyboard_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("gemini_live_mic_action").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_speak_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("gemini_live_end_call").assertIsDisplayed()
-
-        // Exercise Pause -> Speak/Play -> Mic -> Speaker -> Keyboard without losing any control
-        composeTestRule.onNodeWithTag("gemini_live_pause_button").performClick()
-        composeTestRule.waitForIdle()
-        assertTrue(initialVm.isLiveSpeechPaused.value)
-        composeTestRule.onNodeWithTag("gemini_live_mic_action").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_speak_button").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-        assertTrue(!initialVm.isLiveSpeechPaused.value)
+        composeTestRule.onNodeWithTag("gemini_live_keyboard_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("gemini_live_speak_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("gemini_live_pause_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("gemini_live_in_call_input").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("gemini_live_speaker_mute_button").performClick()
         composeTestRule.waitForIdle()
+        assertTrue(initialVm.isLiveSpeakerMuted.value)
         composeTestRule.onNodeWithTag("gemini_live_speaker_mute_button").performClick()
         composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("gemini_live_keyboard_button").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("gemini_live_in_call_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_keyboard_button").performClick()
-        composeTestRule.waitForIdle()
+        assertTrue(!initialVm.isLiveSpeakerMuted.value)
 
         composeTestRule.onNodeWithTag("gemini_live_mic_action").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("gemini_live_mic_action").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_speak_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("gemini_live_pause_button").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("gemini_live_end_call").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

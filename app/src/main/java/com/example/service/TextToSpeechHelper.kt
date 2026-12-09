@@ -59,6 +59,25 @@ class TextToSpeechHelper(context: Context) {
             return null
         }
 
+        internal fun isVoiceInstalledAndUsable(voice: Voice): Boolean {
+            val features = runCatching { voice.features }.getOrNull() ?: return true
+            return features.none {
+                it.equals(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED, ignoreCase = true) ||
+                    it.contains("notInstalled", ignoreCase = true)
+            }
+        }
+
+        internal fun detectIsEnglishText(text: String, languageCode: String? = null): Boolean {
+            val arabicChars = text.count { it in '\u0600'..'\u06FF' }
+            val latinChars = text.count { it in 'a'..'z' || it in 'A'..'Z' }
+            if (arabicChars > 0 && latinChars == 0) return false
+            if (latinChars > 0 && arabicChars == 0) return true
+            if (arabicChars > 0 || latinChars > 0) {
+                return latinChars > arabicChars
+            }
+            return languageCode?.startsWith("en", ignoreCase = true) == true
+        }
+
         internal fun selectBestVoice(
             availableVoices: Collection<Voice>,
             isEnglish: Boolean,
@@ -66,7 +85,7 @@ class TextToSpeechHelper(context: Context) {
         ): Voice? {
             val langPrefix = if (isEnglish) "en" else "ar"
             val localeMatched = availableVoices.filter { voice ->
-                runCatching {
+                isVoiceInstalledAndUsable(voice) && runCatching {
                     voice.locale?.language?.lowercase(Locale.ROOT)?.startsWith(langPrefix) == true
                 }.getOrDefault(false)
             }
@@ -75,13 +94,15 @@ class TextToSpeechHelper(context: Context) {
             val genderMatched = localeMatched.filter { voice ->
                 classifyVoiceGenderToken(voice.name, runCatching { voice.features }.getOrNull()) == targetGender
             }
-            if (genderMatched.isEmpty()) return null
+            val pool = if (genderMatched.isNotEmpty()) genderMatched else localeMatched
 
-            // Prefer local (non-network-required) high-quality voices for instant consistent playback
-            return genderMatched.sortedWith(
+            // Prefer local (non-network-required), country-matched, high-quality voices for instant consistent playback
+            return pool.sortedWith(
                 compareByDescending<Voice> { !it.isNetworkConnectionRequired }
                     .thenByDescending {
-                        if (!isEnglish && it.locale?.country.equals("EG", ignoreCase = true)) 1 else 0
+                        if (!isEnglish && it.locale?.country.equals("EG", ignoreCase = true)) 1
+                        else if (isEnglish && it.locale?.country.equals("US", ignoreCase = true)) 1
+                        else 0
                     }
                     .thenByDescending { it.quality }
                     .thenBy { it.name }
@@ -89,11 +110,17 @@ class TextToSpeechHelper(context: Context) {
         }
     }
 
+    private data class PendingSpeakRequest(
+        val text: String,
+        val languageCode: String?,
+        val onDoneCallback: (() -> Unit)?
+    )
+
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
+    @Volatile
     private var isInitialized = false
-
     @Volatile
     private var preferredGender: VoiceGender = VoiceGender.MALE
 
@@ -101,67 +128,31 @@ class TextToSpeechHelper(context: Context) {
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
     private var currentDoneCallback: (() -> Unit)? = null
+    @Volatile
+    private var pendingSpeakRequest: PendingSpeakRequest? = null
+    private var pendingInitTimeoutRunnable: Runnable? = null
+    private var startWatchdogRunnable: Runnable? = null
+    private var finishWatchdogRunnable: Runnable? = null
 
     init {
         try {
             tts = TextToSpeech(appContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val arabicLocale = Locale.forLanguageTag("ar-EG")
-                    val result = tts?.setLanguage(arabicLocale)
-                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.language = Locale.getDefault()
+                mainHandler.post {
+                    cancelPendingInitTimeout()
+                    if (status == TextToSpeech.SUCCESS) {
+                        configureInitializedEngine()
+                        val queued = pendingSpeakRequest
+                        pendingSpeakRequest = null
+                        if (queued != null) {
+                            speak(queued.text, queued.languageCode, queued.onDoneCallback)
+                        }
+                    } else {
+                        Log.e("TTS", "TextToSpeech init failed with status: $status")
+                        isInitialized = false
+                        val queued = pendingSpeakRequest
+                        pendingSpeakRequest = null
+                        queued?.onDoneCallback?.invoke()
                     }
-                    try {
-                        tts?.setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build()
-                        )
-                    } catch (_: Exception) {}
-
-                    applyGenderVoiceAndPitch(isEnglish = false)
-                    isInitialized = true
-
-                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {
-                            _isSpeaking.value = true
-                        }
-
-                        override fun onDone(utteranceId: String?) {
-                            mainHandler.removeCallbacksAndMessages(null)
-                            _isSpeaking.value = false
-                            mainHandler.post {
-                                val cb = currentDoneCallback
-                                currentDoneCallback = null
-                                cb?.invoke()
-                            }
-                        }
-
-                        @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) {
-                            mainHandler.removeCallbacksAndMessages(null)
-                            _isSpeaking.value = false
-                            mainHandler.post {
-                                val cb = currentDoneCallback
-                                currentDoneCallback = null
-                                cb?.invoke()
-                            }
-                        }
-
-                        override fun onError(utteranceId: String?, errorCode: Int) {
-                            mainHandler.removeCallbacksAndMessages(null)
-                            _isSpeaking.value = false
-                            Log.w("TTS", "TTS error code: $errorCode")
-                            mainHandler.post {
-                                val cb = currentDoneCallback
-                                currentDoneCallback = null
-                                cb?.invoke()
-                            }
-                        }
-                    })
-                } else {
-                    Log.e("TTS", "TextToSpeech init failed with status: $status")
                 }
             }
         } catch (e: Exception) {
@@ -171,11 +162,94 @@ class TextToSpeechHelper(context: Context) {
         }
     }
 
+    private fun configureInitializedEngine() {
+        val engine = tts ?: return
+        val arabicLocale = Locale.forLanguageTag("ar-EG")
+        val result = runCatching { engine.setLanguage(arabicLocale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            val arFallback = runCatching { engine.setLanguage(Locale.forLanguageTag("ar")) }
+                .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (arFallback == TextToSpeech.LANG_MISSING_DATA || arFallback == TextToSpeech.LANG_NOT_SUPPORTED) {
+                runCatching { engine.language = Locale.getDefault() }
+            }
+        }
+        try {
+            engine.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+        } catch (_: Exception) {}
+
+        applyGenderVoiceAndPitch(isEnglish = false)
+        isInitialized = true
+
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                cancelStartWatchdog()
+                _isSpeaking.value = true
+            }
+
+            override fun onDone(utteranceId: String?) {
+                clearWatchdogs()
+                _isSpeaking.value = false
+                mainHandler.post {
+                    val cb = currentDoneCallback
+                    currentDoneCallback = null
+                    cb?.invoke()
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                clearWatchdogs()
+                _isSpeaking.value = false
+                mainHandler.post {
+                    val cb = currentDoneCallback
+                    currentDoneCallback = null
+                    cb?.invoke()
+                }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                clearWatchdogs()
+                _isSpeaking.value = false
+                Log.w("TTS", "TTS error code: $errorCode")
+                mainHandler.post {
+                    val cb = currentDoneCallback
+                    currentDoneCallback = null
+                    cb?.invoke()
+                }
+            }
+        })
+    }
+
+    fun isSpeakingOrPending(): Boolean = _isSpeaking.value || pendingSpeakRequest != null
+
     fun setVoiceGender(gender: VoiceGender) {
         preferredGender = gender
     }
 
     fun getVoiceGender(): VoiceGender = preferredGender
+
+    private fun applyLocaleChain(engine: TextToSpeech, isEnglish: Boolean): Boolean {
+        if (isEnglish) {
+            val usRes = runCatching { engine.setLanguage(Locale.US) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (usRes != TextToSpeech.LANG_MISSING_DATA && usRes != TextToSpeech.LANG_NOT_SUPPORTED) return true
+            val enRes = runCatching { engine.setLanguage(Locale.ENGLISH) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            return enRes != TextToSpeech.LANG_MISSING_DATA && enRes != TextToSpeech.LANG_NOT_SUPPORTED
+        } else {
+            val egRes = runCatching { engine.setLanguage(Locale.forLanguageTag("ar-EG")) }
+                .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (egRes != TextToSpeech.LANG_MISSING_DATA && egRes != TextToSpeech.LANG_NOT_SUPPORTED) return true
+            val arRes = runCatching { engine.setLanguage(Locale.forLanguageTag("ar")) }
+                .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (arRes != TextToSpeech.LANG_MISSING_DATA && arRes != TextToSpeech.LANG_NOT_SUPPORTED) return true
+            runCatching { engine.language = Locale.getDefault() }
+            return false
+        }
+    }
 
     private fun applyGenderVoiceAndPitch(isEnglish: Boolean) {
         val engine = tts ?: return
@@ -183,21 +257,15 @@ class TextToSpeechHelper(context: Context) {
         var matchedExplicitVoice = false
 
         try {
-            if (isEnglish) {
-                engine.language = Locale.US
-            } else {
-                val arResult = engine.setLanguage(Locale.forLanguageTag("ar-EG"))
-                if (arResult == TextToSpeech.LANG_MISSING_DATA || arResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine.language = Locale.forLanguageTag("ar")
-                }
-            }
+            applyLocaleChain(engine, isEnglish)
 
             val voices = runCatching { engine.voices }.getOrNull()
             if (!voices.isNullOrEmpty()) {
                 val chosen = selectBestVoice(voices, isEnglish = isEnglish, targetGender = targetGender)
                 if (chosen != null) {
                     val setRes = runCatching { engine.setVoice(chosen) }.getOrDefault(TextToSpeech.ERROR)
-                    matchedExplicitVoice = (setRes == TextToSpeech.SUCCESS)
+                    matchedExplicitVoice = (setRes == TextToSpeech.SUCCESS) &&
+                        classifyVoiceGenderToken(chosen.name, runCatching { chosen.features }.getOrNull()) == targetGender
                 }
             }
 
@@ -213,17 +281,36 @@ class TextToSpeechHelper(context: Context) {
     }
 
     fun speak(text: String, languageCode: String? = null, onDoneCallback: (() -> Unit)? = null) {
-        if (!isInitialized || tts == null) {
-            mainHandler.postDelayed({
-                if (isInitialized && tts != null) {
-                    speak(text, languageCode, onDoneCallback)
-                } else {
-                    onDoneCallback?.invoke()
-                }
-            }, 600)
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { speak(text, languageCode, onDoneCallback) }
             return
         }
-        stop()
+
+        if (!isInitialized || tts == null) {
+            pendingSpeakRequest?.onDoneCallback?.invoke()
+            pendingSpeakRequest = PendingSpeakRequest(text, languageCode, onDoneCallback)
+            cancelPendingInitTimeout()
+            if (tts == null) {
+                pendingSpeakRequest = null
+                onDoneCallback?.invoke()
+                return
+            }
+            val timeoutRunnable = Runnable {
+                val queued = pendingSpeakRequest ?: return@Runnable
+                pendingSpeakRequest = null
+                if (isInitialized && tts != null) {
+                    speak(queued.text, queued.languageCode, queued.onDoneCallback)
+                } else {
+                    Log.w("TTS", "Timed out waiting for TTS engine initialization")
+                    queued.onDoneCallback?.invoke()
+                }
+            }
+            pendingInitTimeoutRunnable = timeoutRunnable
+            mainHandler.postDelayed(timeoutRunnable, 2400L)
+            return
+        }
+
+        stopInternal(clearPending = true)
 
         currentDoneCallback = onDoneCallback
 
@@ -231,33 +318,28 @@ class TextToSpeechHelper(context: Context) {
             (TextToSpeech.getMaxSpeechInputLength() - 100).coerceIn(1000, 3800)
         }.getOrDefault(3800)
 
-        // Strip hidden thinking/audio control tokens and markdown symbols for smooth natural speech
+        // Strip hidden thinking/audio control tokens, URLs, emojis, and markdown symbols for smooth natural speech
         val cleaned = text
             .replace(Regex("(?is)<thought>.*?</thought>"), " ")
             .replace(Regex("(?is)<thinking>.*?</thinking>"), " ")
             .replace(Regex("<\\|[^|>]*\\|>"), " ")
             .replace(Regex("(?i)\\[(audio_token|audio|thought|thinking|hidden_token)\\]"), " ")
-            .replace(Regex("[*#_`~>\\[\\]()]"), " ")
+            .replace(Regex("https?://\\S+"), " ")
+            .replace(Regex("[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]+"), " ")
+            .replace(Regex("[*#_`~>\\[\\]()•★✨🔊🎙️📞⌨️▶️⏸️]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(maxAllowed)
 
         if (cleaned.isBlank()) {
-            mainHandler.post { onDoneCallback?.invoke() }
+            val cb = currentDoneCallback
+            currentDoneCallback = null
+            mainHandler.post { cb?.invoke() }
             return
         }
 
-        // Detect if text is mostly English or Arabic
-        val isEnglish = when {
-            languageCode?.startsWith("en", ignoreCase = true) == true -> true
-            languageCode?.startsWith("ar", ignoreCase = true) == true -> false
-            else -> {
-                val arabicChars = cleaned.count { it in '\u0600'..'\u06FF' }
-                val latinChars = cleaned.count { it in 'a'..'z' || it in 'A'..'Z' }
-                latinChars > arabicChars
-            }
-        }
-
+        // Detect actual spoken script (Arabic vs English) so Arabic replies speak cleanly even in EN UI mode
+        val isEnglish = detectIsEnglishText(cleaned, languageCode)
         applyGenderVoiceAndPitch(isEnglish = isEnglish)
 
         val utteranceId = "ramses_speech_${System.currentTimeMillis()}"
@@ -269,6 +351,7 @@ class TextToSpeechHelper(context: Context) {
         }.getOrDefault(TextToSpeech.ERROR)
 
         if (speakStatus == TextToSpeech.ERROR) {
+            clearWatchdogs()
             _isSpeaking.value = false
             val cb = currentDoneCallback
             currentDoneCallback = null
@@ -276,55 +359,99 @@ class TextToSpeechHelper(context: Context) {
             return
         }
 
-        // Fast start watchdog: if an OEM voice silently stalls within 1400ms without speaking, retry with OS default language voice
-        mainHandler.postDelayed({
-            if (!_isSpeaking.value || retriedDefaultVoice) return@postDelayed
-            val engine = tts ?: return@postDelayed
+        // Fast start watchdog: if an OEM voice silently stalls within 1100ms without speaking, reset to OS default voice & retry
+        val startGuard = Runnable {
+            if (!_isSpeaking.value || retriedDefaultVoice) return@Runnable
+            val engine = tts ?: return@Runnable
             if (runCatching { !engine.isSpeaking }.getOrDefault(false)) {
                 retriedDefaultVoice = true
                 runCatching {
                     engine.stop()
-                    val fallbackLocale = if (isEnglish) Locale.US else Locale.forLanguageTag("ar-EG")
-                    engine.language = fallbackLocale
+                    runCatching {
+                        val defaultVoice = engine.defaultVoice
+                        if (defaultVoice != null && isVoiceInstalledAndUsable(defaultVoice)) {
+                            engine.voice = defaultVoice
+                        }
+                    }
+                    applyLocaleChain(engine, isEnglish)
                     engine.setPitch(if (preferredGender == VoiceGender.FEMALE) 1.15f else 0.86f)
                     engine.setSpeechRate(1.03f)
-                    engine.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, "${utteranceId}_retry")
+                    val retryRes = engine.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, "${utteranceId}_retry")
+                    if (retryRes == TextToSpeech.ERROR) {
+                        clearWatchdogs()
+                        _isSpeaking.value = false
+                        val cb = currentDoneCallback
+                        currentDoneCallback = null
+                        cb?.invoke()
+                    }
                 }
             }
-        }, 1400L)
+        }
+        startWatchdogRunnable = startGuard
+        mainHandler.postDelayed(startGuard, 1100L)
 
-        // Smart non-interrupting watchdog: never marks speech done while tts.isSpeaking is still true!
+        // Smart non-interrupting watchdog: never marks speech done while tts.isSpeaking is still true
         val initialDelayMs = maxOf(2_800L, minOf(18_000L, cleaned.length * 85L + 1_800L))
         scheduleWatchdogCheck(initialDelayMs)
     }
 
     private fun scheduleWatchdogCheck(delayMs: Long) {
-        mainHandler.postDelayed({
-            if (!_isSpeaking.value) return@postDelayed
+        cancelFinishWatchdog()
+        val guard = Runnable {
+            if (!_isSpeaking.value) return@Runnable
             if (runCatching { tts?.isSpeaking == true }.getOrDefault(false)) {
                 scheduleWatchdogCheck(1500L)
             } else {
+                clearWatchdogs()
                 _isSpeaking.value = false
                 val cb = currentDoneCallback
                 currentDoneCallback = null
                 cb?.invoke()
             }
-        }, delayMs)
+        }
+        finishWatchdogRunnable = guard
+        mainHandler.postDelayed(guard, delayMs)
+    }
+
+    private fun cancelPendingInitTimeout() {
+        pendingInitTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingInitTimeoutRunnable = null
+    }
+
+    private fun cancelStartWatchdog() {
+        startWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        startWatchdogRunnable = null
+    }
+
+    private fun cancelFinishWatchdog() {
+        finishWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        finishWatchdogRunnable = null
+    }
+
+    private fun clearWatchdogs() {
+        cancelStartWatchdog()
+        cancelFinishWatchdog()
+    }
+
+    private fun stopInternal(clearPending: Boolean) {
+        if (clearPending) {
+            pendingSpeakRequest = null
+            cancelPendingInitTimeout()
+        }
+        clearWatchdogs()
+        runCatching { tts?.stop() }
+        _isSpeaking.value = false
+        currentDoneCallback = null
     }
 
     fun stop() {
-        mainHandler.removeCallbacksAndMessages(null)
-        runCatching { tts?.stop() }
-        _isSpeaking.value = false
-        currentDoneCallback = null
+        stopInternal(clearPending = true)
     }
 
     fun shutdown() {
-        mainHandler.removeCallbacksAndMessages(null)
-        runCatching { tts?.stop() }
+        stopInternal(clearPending = true)
         runCatching { tts?.shutdown() }
         tts = null
-        _isSpeaking.value = false
-        currentDoneCallback = null
+        isInitialized = false
     }
 }

@@ -1,17 +1,12 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,23 +31,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,12 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -283,8 +267,6 @@ fun GeminiLiveVoiceScreen(
     onQuickPromptClick: (String) -> Unit,
     onEndCall: () -> Unit
 ) {
-    var inCallTextInput by remember { mutableStateOf("") }
-    var showKeyboardInput by remember { mutableStateOf(false) }
     var callSeconds by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -553,7 +535,6 @@ fun GeminiLiveVoiceScreen(
                         .fillMaxWidth()
                         .background(Color.Black)
                         .navigationBarsPadding()
-                        .imePadding()
                         .padding(horizontal = 20.dp)
                         .padding(bottom = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -657,9 +638,10 @@ fun GeminiLiveVoiceScreen(
                                 }
                                 else -> {
                                     Text(
-                                        text = when {
-                                            isSpeechPaused -> if (isArabic) "⏸️ تم إيقاف الكلام — اضغط ▶️ ليتكلم أو 🎙️ للتحدث" else "⏸️ Paused — tap ▶️ to speak or 🎙️ to talk"
-                                            else -> if (isArabic) "الميكروفون مكتوم مؤقتاً — اضغط زر الميكروفون للمتابعة" else "Microphone muted — tap the mic button to resume"
+                                        text = if (isArabic) {
+                                            "اضغط زر الميكروفون للتحدث الآن"
+                                        } else {
+                                            "Tap the microphone button to speak"
                                         },
                                         fontFamily = if (isArabic) AmiriFontFamily else CinzelFontFamily,
                                         fontSize = 13.sp,
@@ -673,84 +655,6 @@ fun GeminiLiveVoiceScreen(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-
-                // 4. Expandable In-Call Text Input Bar
-                AnimatedVisibility(
-                    visible = showKeyboardInput,
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut() + slideOutVertically { it / 2 }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(chipBgColor)
-                            .border(1.dp, Color(0xFFF3F4F6).copy(alpha = 0.45f), RoundedCornerShape(22.dp))
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (inCallTextInput.isEmpty()) {
-                                    Text(
-                                        text = if (isArabic) {
-                                            if (isGeminiDefault) "اكتب سؤالك لـ Gemini هنا..." else "اكتب سؤالك لرمسيس هنا..."
-                                        } else "Type your question here...",
-                                        fontFamily = AmiriFontFamily,
-                                        fontSize = 13.sp,
-                                        color = Color.White.copy(alpha = 0.45f)
-                                    )
-                                }
-                                BasicTextField(
-                                    value = inCallTextInput,
-                                    onValueChange = { inCallTextInput = it },
-                                    textStyle = TextStyle(
-                                        fontFamily = AmiriFontFamily,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    ),
-                                    cursorBrush = SolidColor(RoyalGold),
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                    keyboardActions = KeyboardActions(
-                                        onSend = {
-                                            if (inCallTextInput.isNotBlank()) {
-                                                val text = inCallTextInput
-                                                inCallTextInput = ""
-                                                showKeyboardInput = false
-                                                onQuickPromptClick(text)
-                                            }
-                                        }
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("gemini_live_in_call_input")
-                                )
-                            }
-
-                            if (inCallTextInput.isNotBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        val text = inCallTextInput
-                                        inCallTextInput = ""
-                                        showKeyboardInput = false
-                                        onQuickPromptClick(text)
-                                    },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Send,
-                                        contentDescription = "Send",
-                                        tint = RoyalGold,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
 
                 // 5. Quick voice prompt chips tailored to selected assistant
                 val quickPrompts = if (isGeminiDefault) {
@@ -807,30 +711,27 @@ fun GeminiLiveVoiceScreen(
                     }
                 }
 
-                // 6. Centered Gemini Live Bottom Control Dock (Left: Speaker, Keyboard | Center: Mic | Right: Play, Pause, End Call)
+                // 4. Centered Gemini Live Bottom Control Dock (Left: Speaker Mute | Center: Mic | Right: End Call)
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 6.dp)
                 ) {
-                    val isUltraCompactDock = maxWidth < 365.dp
-                    val sideBtnWidth = if (isUltraCompactDock) 42.dp else 46.dp
-                    val sideGroupGap = if (isUltraCompactDock) 4.dp else 6.dp
+                    val sideBtnSize = if (maxWidth < 365.dp) 48.dp else 50.dp
 
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            Box(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                verticalAlignment = Alignment.CenterVertically
+                                contentAlignment = Alignment.Center
                             ) {
                                 IconButton(
                                     onClick = { onToggleSpeakerMute() },
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(sideBtnSize)
                                         .clip(CircleShape)
                                         .background(if (isSpeakerMuted) Color(0x33DC2626) else pillBgColor)
                                         .border(1.dp, if (isSpeakerMuted) Color(0xFFDC2626) else Color.White.copy(alpha = 0.16f), CircleShape)
@@ -840,24 +741,7 @@ fun GeminiLiveVoiceScreen(
                                         imageVector = if (isSpeakerMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                         contentDescription = "Mute/Unmute Speaker",
                                         tint = if (isSpeakerMuted) Color(0xFFF87171) else Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { showKeyboardInput = !showKeyboardInput },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (showKeyboardInput) Color(0xFF1F1F23) else pillBgColor)
-                                        .border(1.dp, if (showKeyboardInput) Color(0xFFF3F4F6) else Color.White.copy(alpha = 0.22f), CircleShape)
-                                        .testTag("gemini_live_keyboard_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Keyboard,
-                                        contentDescription = "Keyboard Input",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
@@ -866,7 +750,7 @@ fun GeminiLiveVoiceScreen(
                                 if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) {
                                     Box(
                                         modifier = Modifier
-                                            .size(64.dp)
+                                            .size(68.dp)
                                             .clip(CircleShape)
                                             .background(Color.White.copy(alpha = 0.16f))
                                     )
@@ -883,7 +767,7 @@ fun GeminiLiveVoiceScreen(
                                         }
                                     },
                                     modifier = Modifier
-                                        .size(58.dp)
+                                        .size(60.dp)
                                         .clip(CircleShape)
                                         .background(
                                             when {
@@ -903,71 +787,19 @@ fun GeminiLiveVoiceScreen(
                                         imageVector = if (isMicMuted) Icons.Default.MicOff else Icons.Default.Mic,
                                         contentDescription = if (isArabic) "تشغيل أو إيقاف الميكروفون" else "Mic Action",
                                         tint = if (voiceCallState == VoiceCallState.LISTENING && !isMicMuted) Color.Black else Color.White,
-                                        modifier = Modifier.size(25.dp)
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
 
-                            Row(
+                            Box(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(sideGroupGap, Alignment.CenterHorizontally),
-                                verticalAlignment = Alignment.CenterVertically
+                                contentAlignment = Alignment.Center
                             ) {
-                                IconButton(
-                                    onClick = onSpeakOrResume,
-                                    modifier = Modifier
-                                        .width(sideBtnWidth)
-                                        .height(48.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) {
-                                                RoyalGold.copy(alpha = 0.28f)
-                                            } else {
-                                                pillBgColor
-                                            }
-                                        )
-                                        .border(
-                                            1.2.dp,
-                                            if (voiceCallState == VoiceCallState.SPEAKING && !isSpeechPaused) RoyalGoldLight else RoyalGold.copy(alpha = 0.6f),
-                                            CircleShape
-                                        )
-                                        .testTag("gemini_live_speak_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = if (isArabic) "تشغيل أو استكمال الكلام" else "Speak or Resume",
-                                        tint = RoyalGoldLight,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = onPauseSpeaking,
-                                    modifier = Modifier
-                                        .width(sideBtnWidth)
-                                        .height(48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSpeechPaused) RoyalGold.copy(alpha = 0.25f) else pillBgColor)
-                                        .border(
-                                            1.dp,
-                                            if (isSpeechPaused) RoyalGoldLight else Color.White.copy(alpha = 0.22f),
-                                            CircleShape
-                                        )
-                                        .testTag("gemini_live_pause_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Pause,
-                                        contentDescription = if (isArabic) "إيقاف الكلام مؤقتاً" else "Pause Speaking",
-                                        tint = if (isSpeechPaused) RoyalGoldLight else Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
                                 IconButton(
                                     onClick = onEndCall,
                                     modifier = Modifier
-                                        .width(sideBtnWidth)
-                                        .height(48.dp)
+                                        .size(sideBtnSize)
                                         .clip(CircleShape)
                                         .background(Color(0xFFDC2626))
                                         .border(1.dp, Color(0xFFEF4444), CircleShape)
@@ -977,7 +809,7 @@ fun GeminiLiveVoiceScreen(
                                         imageVector = Icons.Default.CallEnd,
                                         contentDescription = "End Live Call",
                                         tint = Color.White,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }

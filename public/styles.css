@@ -2208,16 +2208,16 @@ body.gem-gemini .live-orb-btn {
 }
 
 .live-dock-btn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
   padding: 0;
   line-height: 1;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: #141417;
   color: #ffffff;
-  font-size: 1.05rem;
+  font-size: 1.12rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;

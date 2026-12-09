@@ -1511,4 +1511,37 @@ class RamsesFeaturesTest {
             relaunchedVm.disposeForTesting()
         }
     }
+
+    @Test
+    fun `TTS script detection SpeechRecognizer partial promotion and Live fallback mute state work reliably`() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[RamsesViewModel::class.java]
+
+        // 1. Arabic replies speak as Arabic even when UI locale hint is English
+        assertFalse(
+            com.example.service.TextToSpeechHelper.detectIsEnglishText("أهلاً بك! كيف أساعدك اليوم؟", "en-US")
+        )
+        assertTrue(
+            com.example.service.TextToSpeechHelper.detectIsEnglishText("Hello, how can I help today?", "ar-EG")
+        )
+
+        // 2. Partial Arabic transcripts ("ازيك عامل إيه") are promoted on recoverable errors instead of looping back
+        assertTrue(com.example.service.SpeechRecognizerHelper.shouldPromotePartialOnError(android.speech.SpeechRecognizer.ERROR_NO_MATCH))
+        assertTrue(com.example.service.SpeechRecognizerHelper.shouldPromotePartialOnError(android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
+        assertTrue(com.example.service.SpeechRecognizerHelper.shouldPromotePartialOnError(android.speech.SpeechRecognizer.ERROR_CLIENT))
+        assertTrue(com.example.service.SpeechRecognizerHelper.shouldPromotePartialOnError(11))
+        assertFalse(com.example.service.SpeechRecognizerHelper.shouldPromotePartialOnError(android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+
+        // 3. Fallback Live Call speaker/mic mute toggles reflect accurate state
+        composeTestRule.runOnIdle {
+            vm.startGeminiLiveCall()
+            assertFalse(vm.isLiveSpeakerMuted.value)
+            vm.toggleLiveSpeakerMute()
+            assertTrue(vm.isLiveSpeakerMuted.value)
+            vm.toggleLiveSpeakerMute()
+            assertFalse(vm.isLiveSpeakerMuted.value)
+            vm.endGeminiLiveCall()
+        }
+        composeTestRule.waitForIdle()
+    }
 }

@@ -621,8 +621,6 @@ const I18N = {
     toggleStageBtn: "العرض 3D",
     resetCamBtn: "إعادة ضبط",
     liveVoiceTitle: "مكالمة صوتية حية (Gemini Live)",
-    liveSpeakBtn: "🎙️ بدء المكالمة",
-    liveInterruptBtn: "✋ مقاطعة",
     liveEndBtn: "إنهاء المكالمة",
     deepResearchBtnShort: "بحث عميق",
     uploadImgShort: "رفع صورة",
@@ -729,8 +727,6 @@ const I18N = {
     toggleStageBtn: "3D Stage",
     resetCamBtn: "Reset View",
     liveVoiceTitle: "Gemini Live Voice Call",
-    liveSpeakBtn: "🎙️ Start Call",
-    liveInterruptBtn: "✋ Interrupt",
     liveEndBtn: "End Call",
     deepResearchBtnShort: "Deep Research",
     uploadImgShort: "Upload Image",
@@ -1189,7 +1185,7 @@ async function sendMessage(rawPrompt) {
     persistSessionSnapshotToFirebase(sid);
 
     if (state.autoSpeak && finalText) {
-      speakText(finalText.slice(0, 1400));
+      speakText(finalText.slice(0, 1400), { messageId: aiMsgId });
     } else {
       playRamsesAnimation(["Explain_OpenHands", "Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
     }
@@ -2268,6 +2264,27 @@ let ttsLastCancelAt = 0;
 let speechSessionSeq = 0;
 let speechKeepAliveTimer = null;
 let speechUnlockedByGesture = false;
+let activeSpeakingMessageId = null;
+
+function syncChatSpeakButtonsUi() {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll(".speak-act").forEach((btn) => {
+    const isThis = Boolean(activeSpeakingMessageId && btn.dataset.msgId === activeSpeakingMessageId);
+    btn.classList.toggle("active", isThis);
+    btn.setAttribute("aria-pressed", String(isThis));
+  });
+}
+
+function detectSpeechIsArabic(text) {
+  const arMatches = String(text || "").match(/[\u0600-\u06FF]/g);
+  const enMatches = String(text || "").match(/[A-Za-z]/g);
+  const arCount = arMatches ? arMatches.length : 0;
+  const enCount = enMatches ? enMatches.length : 0;
+  if (arCount > 0 && enCount === 0) return true;
+  if (enCount > 0 && arCount === 0) return false;
+  if (arCount > 0 || enCount > 0) return arCount >= enCount;
+  return state.lang === "ar";
+}
 
 function unlockSpeechSynthesisSync(fromGesture = false) {
   if (!("speechSynthesis" in window)) return;
@@ -2290,10 +2307,12 @@ function stopAllSpeech() {
   speechSessionSeq++;
   ttsQueue = [];
   ttsCurrentItem = null;
+  activeSpeakingMessageId = null;
   if (ttsDispatchTimer) { clearTimeout(ttsDispatchTimer); ttsDispatchTimer = null; }
   if (ttsCurrentSegTimer) { clearTimeout(ttsCurrentSegTimer); ttsCurrentSegTimer = null; }
   if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
   activeUtterances = [];
+  syncChatSpeakButtonsUi();
   if ("speechSynthesis" in window) {
     try {
       const synth = window.speechSynthesis;
@@ -2311,6 +2330,11 @@ function pickBestNaturalVoice(isAr, voiceGender, preferLocal = true) {
   const matchingLang = cachedVoices.filter((v) => (v.lang || "").toLowerCase().startsWith(langPrefix));
   if (!matchingLang.length) return null;
 
+  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const localOnly = matchingLang.filter((v) => v.localService);
+  const candidates = localOnly.length ? localOnly : (online ? matchingLang : []);
+  if (!candidates.length) return null;
+
   const isFemale = voiceGender === "FEMALE";
   const femaleHints = ["salma", "hoda", "laila", "amira", "zeina", "rana", "maryam", "aria", "jenny", "ava", "samantha", "female", "woman", "natural"];
   const maleHints = ["shakir", "hamed", "maged", "tarik", "omar", "naayf", "guy", "andrew", "daniel", "male", "man", "natural"];
@@ -2318,11 +2342,11 @@ function pickBestNaturalVoice(isAr, voiceGender, preferLocal = true) {
 
   let best = null;
   let bestScore = -1;
-  for (const v of matchingLang) {
+  for (const v of candidates) {
     const name = `${v.name || ""} ${v.voiceURI || ""}`.toLowerCase();
     let score = 0;
-    if (preferLocal && v.localService) score += 15;
-    if (name.includes("natural") || name.includes("online") || name.includes("neural") || name.includes("google")) score += 4;
+    if (preferLocal && v.localService) score += 25;
+    if (name.includes("natural") || name.includes("neural")) score += 4;
     if (isAr && (v.lang || "").toLowerCase().includes("eg")) score += 4;
     if (!isAr && (v.lang || "").toLowerCase().includes("us")) score += 3;
     for (const h of preferredHints) {
@@ -2333,7 +2357,7 @@ function pickBestNaturalVoice(isAr, voiceGender, preferLocal = true) {
       best = v;
     }
   }
-  return best || matchingLang[0];
+  return best || candidates[0];
 }
 
 function splitTextForSpeech(cleanText) {
@@ -2359,12 +2383,15 @@ function cleanSpeechText(text) {
   return String(text || "")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[#*_`>|]/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, " ")
+    .replace(/[\uFE0E\uFE0F\u200D]/g, "")
+    .replace(/[#*_`>|~•★]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function pumpTtsQueue() {
+function pumpTtsQueue(fromGesture = false) {
   if (!("speechSynthesis" in window)) return;
   if (ttsCurrentItem || ttsDispatchTimer) return;
 
@@ -2373,6 +2400,8 @@ function pumpTtsQueue() {
     ttsQueue.shift();
   }
   if (!ttsQueue.length) {
+    activeSpeakingMessageId = null;
+    syncChatSpeakButtonsUi();
     if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
     setTimeout(() => {
       if (!ttsCurrentItem && !ttsQueue.length && !synth.speaking && !synth.pending) {
@@ -2383,17 +2412,17 @@ function pumpTtsQueue() {
   }
 
   const sinceCancel = Date.now() - ttsLastCancelAt;
-  if (sinceCancel < 70) {
+  if (!fromGesture && sinceCancel < 70) {
     ttsDispatchTimer = setTimeout(() => {
       ttsDispatchTimer = null;
-      pumpTtsQueue();
+      pumpTtsQueue(false);
     }, 70 - sinceCancel);
     return;
   }
 
   const item = ttsQueue.shift();
   if (item.seq !== speechSessionSeq) {
-    pumpTtsQueue();
+    pumpTtsQueue(fromGesture);
     return;
   }
 
@@ -2440,10 +2469,14 @@ function pumpTtsQueue() {
     if (pos >= 0) activeUtterances.splice(pos, 1);
     if (ttsCurrentItem === item) ttsCurrentItem = null;
 
-    if (!skipCallback && item.seq === speechSessionSeq && item.isLastOfBatch && typeof item.onEnd === "function") {
-      try { item.onEnd(); } catch {}
+    if (!skipCallback && item.seq === speechSessionSeq && item.isLastOfBatch) {
+      activeSpeakingMessageId = null;
+      syncChatSpeakButtonsUi();
+      if (typeof item.onEnd === "function") {
+        try { item.onEnd(); } catch {}
+      }
     }
-    pumpTtsQueue();
+    pumpTtsQueue(false);
   };
 
   startWatchdog = setTimeout(() => {
@@ -2484,7 +2517,18 @@ function pumpTtsQueue() {
     }
   };
   utt.onend = () => settleCurrent(false);
-  utt.onerror = () => settleCurrent(false);
+  utt.onerror = (ev) => {
+    if (!started && (selectedVoice || !item.useDefaultVoice) && !item.retriedLocale && item.seq === speechSessionSeq) {
+      try {
+        synth.cancel();
+        ttsLastCancelAt = Date.now();
+      } catch {}
+      ttsQueue.unshift({ ...item, useDefaultVoice: true, retriedLocale: true });
+      settleCurrent(true);
+      return;
+    }
+    settleCurrent(false);
+  };
 
   try {
     synth.speak(utt);
@@ -2494,7 +2538,7 @@ function pumpTtsQueue() {
 }
 
 function speakText(text, options = {}) {
-  const { onStart = null, onEnd = null, queue = false } = options;
+  const { onStart = null, onEnd = null, queue = false, fromGesture = false, messageId = null } = options;
   if (!("speechSynthesis" in window)) {
     if (typeof onEnd === "function") onEnd();
     return;
@@ -2506,11 +2550,29 @@ function speakText(text, options = {}) {
   }
 
   if (!queue) {
-    stopAllSpeech();
+    speechSessionSeq++;
+    ttsQueue = [];
+    ttsCurrentItem = null;
+    if (ttsDispatchTimer) { clearTimeout(ttsDispatchTimer); ttsDispatchTimer = null; }
+    if (ttsCurrentSegTimer) { clearTimeout(ttsCurrentSegTimer); ttsCurrentSegTimer = null; }
+    if (speechKeepAliveTimer) { clearInterval(speechKeepAliveTimer); speechKeepAliveTimer = null; }
+    activeUtterances = [];
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        if (!fromGesture) ttsLastCancelAt = Date.now();
+      }
+    } catch {}
   }
-  speechUnlockedByGesture = true;
 
-  const isAr = state.lang === "ar";
+  refreshTtsVoices();
+  speechUnlockedByGesture = true;
+  activeSpeakingMessageId = messageId || null;
+  syncChatSpeakButtonsUi();
+
+  const isAr = detectSpeechIsArabic(clean);
   const seq = speechSessionSeq;
   const segments = splitTextForSpeech(clean.slice(0, 1600));
   segments.forEach((seg, idx) => {
@@ -2521,11 +2583,12 @@ function speakText(text, options = {}) {
       isFirstOfBatch: idx === 0,
       isLastOfBatch: idx === segments.length - 1,
       useDefaultVoice: false,
+      retriedLocale: false,
       onStart,
       onEnd
     });
   });
-  pumpTtsQueue();
+  pumpTtsQueue(fromGesture);
 }
 
 // =========================================================================
@@ -3142,8 +3205,9 @@ function buildMessageRowElement(m) {
   }
 
   if (m.sender !== "USER") {
+    const isSpeakingThis = Boolean(activeSpeakingMessageId && activeSpeakingMessageId === m.id);
     inner += `<div class="msg-actions">
-      <button class="msg-act-btn speak-act" type="button">🔊 ${isAr ? "استماع" : "Speak"}</button>
+      <button class="msg-act-btn speak-act${isSpeakingThis ? " active" : ""}" data-msg-id="${escapeHtml(m.id)}" type="button">🔊 ${isAr ? "استماع" : "Speak"}</button>
       <button class="msg-act-btn stop-speak-act" type="button">⏸️ ${isAr ? "إيقاف" : "Pause"}</button>
       <button class="msg-act-btn copy-act" type="button">📋 ${isAr ? "نسخ" : "Copy"}</button>
       <button class="msg-act-btn bookmark-act" type="button">🔖 ${isAr ? "حفظ" : "Save"}</button>
@@ -3152,8 +3216,15 @@ function buildMessageRowElement(m) {
 
   bubble.innerHTML = inner;
   bubble.querySelector(".speak-act")?.addEventListener("click", () => {
-    unlockSpeechSynthesisSync(true);
-    speakText(m.text);
+    const isCurrentlySpeakingThis = Boolean(
+      activeSpeakingMessageId === m.id &&
+      (ttsCurrentItem || ttsQueue.length || window.speechSynthesis?.speaking || window.speechSynthesis?.pending)
+    );
+    if (isCurrentlySpeakingThis) {
+      stopAllSpeech();
+    } else {
+      speakText(m.text, { fromGesture: true, messageId: m.id });
+    }
   });
   bubble.querySelector(".stop-speak-act")?.addEventListener("click", () => {
     stopAllSpeech();
@@ -4361,7 +4432,6 @@ function bindUI() {
       btn.className = "live-quick-chip";
       btn.textContent = prompt;
       btn.addEventListener("click", () => {
-        unlockSpeechSynthesisSync(true);
         submitLiveInCallPrompt(prompt);
       });
       row.appendChild(btn);
@@ -4416,18 +4486,6 @@ function bindUI() {
       micBtn.classList.toggle("speaking", mode === "speaking");
       micBtn.classList.toggle("muted", isLiveMicMuted);
       micBtn.textContent = isLiveMicMuted ? "🔇" : "🎙️";
-    }
-
-    const speakBtn = document.getElementById("liveSpeakBtn");
-    if (speakBtn) {
-      speakBtn.classList.toggle("speaking", mode === "speaking" && !isLiveSpeechPaused);
-      speakBtn.textContent = "▶️";
-    }
-
-    const pauseBtn = document.getElementById("liveInterruptBtn");
-    if (pauseBtn) {
-      pauseBtn.classList.toggle("paused", isLiveSpeechPaused);
-      pauseBtn.textContent = "⏸️";
     }
 
     if (mode === "speaking") {
@@ -4504,7 +4562,7 @@ function bindUI() {
       const statusEl = document.getElementById("liveStatusText");
       if (statusEl) {
         statusEl.textContent = markPaused
-          ? (isAr ? "⏸️ تم إيقاف الكلام — اضغط ▶️ ليتكلم أو 🎙️ للتحدث" : "⏸️ Paused — tap ▶️ to speak or 🎙️ to talk")
+          ? (isAr ? "تم إيقاف الكلام مؤقتاً • اضغط 🎙️ للتحدث" : "Paused • Tap 🎙️ to talk")
           : (isLiveMicMuted
               ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
               : (isAr ? "🎙️ أستمع إليك الآن..." : "🎙️ Listening..."));
@@ -4565,11 +4623,21 @@ function bindUI() {
     if (typeof window.__refreshDesktopDrawer === "function") window.__refreshDesktopDrawer();
   };
 
+  const normalizeArabicForLiveMatch = (raw) => String(raw || "")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[؟?!.,،؛:()«»"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
   const buildInstantLiveOfflineReply = (promptText, bookHits, isAr) => {
-    const q = String(promptText || "").toLowerCase();
+    const qNorm = normalizeArabicForLiveMatch(promptText);
     const isGemini = state.gem === "GEMINI_DEFAULT";
-    const isIdentity = /(من أنت|من انت|اسمك|مين انت|عني|who are you|your name|introduce)/i.test(q);
-    const isGreeting = /^(السلام|اهلا|أهلا|اهلاً|مرحبا|مرحباً|ازيك|إزيك|عامل ايه|هلا|هاي|hello|hi|hey)\b/i.test(q.trim());
+    const isIdentity = /(^| )(من انت|اسمك|مين انت|عرف نفسك|who are you|your name|introduce)($| )/.test(qNorm);
+    const isGreeting = /(^| )(السلام عليكم|اهلا|مرحبا|ازيك|ازيكم|عامل ايه|اخبارك|صباح الخير|مساء الخير|هلا|هاي|hello|hi|hey)($| )/.test(qNorm);
 
     if (isIdentity) {
       return isAr
@@ -4583,9 +4651,9 @@ function bindUI() {
     if (isGreeting && bookHits.length === 0) {
       return isAr
         ? (isGemini
-            ? "أهلاً بك! صوتي ومحادثتك جاهزان الآن — اسألني ما تريد."
-            : "أهلاً بك في حضرتي الملكية! أنا رمسيس الثاني، تفضل بسؤالك في أي وقت.")
-        : "Welcome! I hear you clearly — ask me anything.";
+            ? "أهلاً بك! أنا بخير وبجاهزية تامة — صوتي ومحادثتك جاهزان، اسألني ما تريد."
+            : "أهلاً بك في حضرتي الملكية! أنا بخير وأسمعك بوضوح — تفضل بسؤالك يا صديقي.")
+        : "I'm doing great and I hear you clearly — ask me anything!";
     }
     if (bookHits.length > 0) {
       const topHits = bookHits.slice(0, 2);
@@ -4698,7 +4766,7 @@ function bindUI() {
       queuedSpeechSegments++;
       isLiveSpeaking = true;
       setLiveOrbState("speaking");
-      if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن... (اضغط ⏸️ للإيقاف)" : "🔊 Speaking... (Tap ⏸️ to pause)";
+      if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن..." : "🔊 Speaking...";
 
       speakText(cleanSeg, {
         queue: !shouldResetFirst,
@@ -4884,7 +4952,7 @@ function bindUI() {
 
   const startLiveSpeechFallback = async () => {
     const isAr = state.lang === "ar";
-    if (!liveCallActive || isLiveMicMuted || isLiveTurnBusy || isLiveSpeaking) return;
+    if (!liveCallActive || isLiveMicMuted || isLiveTurnBusy || isLiveSpeaking || isLiveSpeechPaused) return;
     stopLiveRecOnly();
 
     const statusEl = document.getElementById("liveStatusText");
@@ -4901,9 +4969,23 @@ function bindUI() {
       return;
     }
 
+    const hasMic = await ensureMicAccess();
+    if (!liveCallActive || isLiveMicMuted || isLiveTurnBusy || isLiveSpeaking || isLiveSpeechPaused) return;
+    if (!hasMic) {
+      isLiveMicMuted = true;
+      setLiveOrbState("idle");
+      if (statusEl) {
+        statusEl.textContent = isAr
+          ? "🎙️ يرجى السماح بالميكروفون (أو اكتب رسالتك بالأسفل)"
+          : "🎙️ Mic permission needed — or type below";
+      }
+      return;
+    }
+
     const rec = new SpeechRec();
     rec.lang = isAr ? "ar-EG" : "en-US";
     rec.interimResults = true;
+    rec.continuous = false;
     rec.maxAlternatives = 1;
 
     let finalSpoken = "";
@@ -4933,17 +5015,19 @@ function bindUI() {
         full += e.results[i][0]?.transcript || "";
         if (e.results[i].isFinal) hasFinal = true;
       }
-      finalSpoken = full;
+      if (full.trim()) {
+        finalSpoken = full.trim();
+      }
       const echo = document.getElementById("liveUserTranscript");
-      if (echo && full.trim()) {
-        echo.textContent = `« ${full.trim()} »`;
+      if (echo && finalSpoken) {
+        echo.textContent = `« ${finalSpoken} »`;
         echo.classList.remove("hidden");
       }
       if (silenceTimer) clearTimeout(silenceTimer);
-      if (hasFinal && full.trim()) {
-        silenceTimer = setTimeout(commitTurnNow, 260);
-      } else if (full.trim().length >= 2) {
-        silenceTimer = setTimeout(commitTurnNow, 1150);
+      if (hasFinal && finalSpoken) {
+        silenceTimer = setTimeout(commitTurnNow, 220);
+      } else if (finalSpoken.length >= 2) {
+        silenceTimer = setTimeout(commitTurnNow, 1050);
       }
     };
 
@@ -4951,11 +5035,10 @@ function bindUI() {
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
       if (liveRec === rec) liveRec = null;
       if (!committed && finalSpoken.trim()) {
-        committed = true;
-        submitLiveInCallPrompt(finalSpoken.trim());
+        commitTurnNow();
         return;
       }
-      if (!committed && liveCallActive && !isLiveMicMuted && !isLiveTurnBusy && !isLiveSpeaking) {
+      if (!committed && liveCallActive && !isLiveMicMuted && !isLiveTurnBusy && !isLiveSpeaking && !isLiveSpeechPaused) {
         scheduleLiveMicResume(320);
       }
     };
@@ -4964,6 +5047,10 @@ function bindUI() {
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
       if (liveRec === rec) liveRec = null;
       const errCode = ev?.error || "";
+      if (!committed && finalSpoken.trim() && errCode !== "not-allowed" && errCode !== "service-not-allowed") {
+        commitTurnNow();
+        return;
+      }
       if (errCode === "not-allowed" || errCode === "service-not-allowed") {
         isLiveMicMuted = true;
         setLiveOrbState("idle");
@@ -4976,7 +5063,7 @@ function bindUI() {
       }
       if (errCode === "network" || errCode === "audio-capture") {
         liveRecConsecutiveErrors++;
-        if (liveRecConsecutiveErrors >= 4 && hasValidPersonalApiKey()) {
+        if (liveRecConsecutiveErrors >= 3 && hasValidPersonalApiKey()) {
           liveUseAudioCaptureFallback = true;
           if (statusEl) {
             statusEl.textContent = isAr
@@ -5001,48 +5088,6 @@ function bindUI() {
       liveRec = null;
       scheduleLiveMicResume(500);
     }
-  };
-
-  const speakOrResumeLiveReply = () => {
-    const isAr = state.lang === "ar";
-    isLiveSpeakerMuted = false;
-    const wasPaused = isLiveSpeechPaused;
-    isLiveSpeechPaused = false;
-    syncLiveUiControls();
-
-    const statusEl = document.getElementById("liveStatusText");
-    const transcriptEl = document.getElementById("liveTranscriptText");
-    const fullText = (lastLiveSpokenReply || transcriptEl?.textContent || "").trim();
-    const reply = (wasPaused && livePausedResumeText)
-      ? livePausedResumeText
-      : (fullText || (isAr ? "أهلاً بك، أنا الملك رمسيس الثاني أستمع إليك الآن." : "Welcome, I am King Ramses II, listening now."));
-    livePausedResumeText = "";
-
-    stopLiveRecOnly();
-    isLiveSpeaking = true;
-    setLiveOrbState("speaking");
-    if (statusEl) statusEl.textContent = isAr ? "🔊 يتحدث الآن... (اضغط ⏸️ للإيقاف)" : "🔊 Speaking... (Tap ⏸️ to pause)";
-
-    speakText(reply, {
-      queue: false,
-      onStart: () => {
-        if (liveCallActive && !isLiveSpeechPaused) {
-          isLiveSpeaking = true;
-          setLiveOrbState("speaking");
-        }
-      },
-      onEnd: () => {
-        if (!liveCallActive) return;
-        isLiveSpeaking = false;
-        setLiveOrbState(isLiveMicMuted || isLiveSpeechPaused ? "idle" : "listening");
-        if (statusEl && !isLiveSpeechPaused) {
-          statusEl.textContent = isLiveMicMuted
-            ? (isAr ? "الميكروفون مكتوم • اضغط 🎙️ للتحدث" : "Mic muted • Tap 🎙️ to speak")
-            : (isAr ? "🎙️ أستمع إليك الآن..." : "🎙️ Listening...");
-        }
-        if (!isLiveMicMuted && !isLiveSpeechPaused) scheduleLiveMicResume(320);
-      }
-    });
   };
 
   const startGeminiLiveWebSocket = async () => {
@@ -5131,6 +5176,7 @@ function bindUI() {
         };
         speakText(greet, {
           queue: false,
+          fromGesture: true,
           onEnd: finishGreetingToListen
         });
         setTimeout(finishGreetingToListen, 3500);
@@ -5143,7 +5189,6 @@ function bindUI() {
   };
 
   document.getElementById("liveOrbBtn")?.addEventListener("click", () => {
-    unlockSpeechSynthesisSync(true);
     openGeminiLiveFullscreen(true);
   });
 
@@ -5167,15 +5212,6 @@ function bindUI() {
     isLiveSpeakerMuted = !isLiveSpeakerMuted;
     if (isLiveSpeakerMuted) interruptLivePlayback(true, false);
     syncLiveUiControls();
-  });
-
-  document.getElementById("liveKeyboardToggleBtn")?.addEventListener("click", () => {
-    const wrap = document.getElementById("liveComposerWrap");
-    const btn = document.getElementById("liveKeyboardToggleBtn");
-    if (!wrap) return;
-    const hidden = wrap.classList.toggle("hidden");
-    btn?.classList.toggle("active", !hidden);
-    if (!hidden) document.getElementById("liveChatInput")?.focus();
   });
 
   document.getElementById("liveAttachFileBtn")?.addEventListener("click", () => {
@@ -5259,14 +5295,6 @@ function bindUI() {
     }
     isLiveMicMuted = false;
     await startGeminiLiveWebSocket();
-  });
-
-  document.getElementById("liveSpeakBtn")?.addEventListener("click", () => {
-    speakOrResumeLiveReply();
-  });
-
-  document.getElementById("liveInterruptBtn")?.addEventListener("click", () => {
-    interruptLivePlayback(false, true);
   });
 
   // Keyboard Escape & Hardware Back Navigation Support
@@ -5821,7 +5849,6 @@ function bindUI() {
     });
 
     document.getElementById("ccStartLiveBtn")?.addEventListener("click", () => {
-      unlockSpeechSynthesisSync(true);
       if (window.innerWidth < 960) closeControlCenter();
       if (liveCallActive) {
         stopGeminiLiveSession();
@@ -6023,7 +6050,6 @@ function bindUI() {
           showDynamicIsland(state.gem === "RAMSES" ? "👑" : "✦", state.gem === "RAMSES" ? (isAr ? "اسأل رمسيس" : "Ask Ramses") : "Gemini Blue");
           break;
         case "liveCall":
-          unlockSpeechSynthesisSync(true);
           if (liveCallActive) {
             stopGeminiLiveSession();
             closeAllModals();
@@ -6152,7 +6178,6 @@ function bindUI() {
   });
   document.getElementById("desktopMicBtn")?.addEventListener("click", toggleVoiceInput);
   document.getElementById("desktopVoiceWaveBtn")?.addEventListener("click", () => {
-    unlockSpeechSynthesisSync(true);
     if (liveCallActive) {
       stopGeminiLiveSession();
       closeAllModals();

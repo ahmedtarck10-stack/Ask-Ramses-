@@ -219,6 +219,7 @@ class GeminiLiveWebSocketClient(
 
     // Acoustic Echo Guard state: prevents mic from feeding speaker audio back to Gemini's VAD
     private val isAiAudioPlaying = AtomicBoolean(false)
+    private val audioTrackInitFailed = AtomicBoolean(false)
     private val echoTailUntilElapsedMs = AtomicLong(0L)
 
     private var activeModelIndex = 0
@@ -343,6 +344,10 @@ class GeminiLiveWebSocketClient(
     ): Boolean {
         stopSession()
 
+        _isMicMuted.value = false
+        _isSpeakerMuted.value = false
+        audioTrackInitFailed.set(false)
+
         val key = resolveApiKey(customApiKey)
         if (key.isBlank()) {
             _connectionStatus.value = LiveConnectionStatus.FALLBACK_LOCAL
@@ -361,8 +366,6 @@ class GeminiLiveWebSocketClient(
         hasReceivedModelResponse.set(false)
         isAiAudioPlaying.set(false)
         echoTailUntilElapsedMs.set(0L)
-        _isMicMuted.value = false
-        _isSpeakerMuted.value = false
         _liveUserTranscript.value = ""
         _liveModelTranscript.value = ""
         userTranscriptBuffer.setLength(0)
@@ -646,7 +649,7 @@ $clockContext"""
                             hasReceivedModelResponse.set(true)
                             isModelTurnComplete.set(false)
                             val pcmBytes = runCatching { Base64.decode(base64Audio, Base64.DEFAULT) }.getOrNull()
-                            if (pcmBytes != null && pcmBytes.isNotEmpty() && !_isSpeakerMuted.value && audioTrack != null) {
+                            if (pcmBytes != null && pcmBytes.isNotEmpty() && !_isSpeakerMuted.value && !audioTrackInitFailed.get()) {
                                 isAiAudioPlaying.set(true)
                                 _voiceState.value = VoiceCallState.SPEAKING
                                 pcmPlaybackChannel.trySend(gen to pcmBytes)
@@ -665,7 +668,7 @@ $clockContext"""
                     onTurnCompleted?.invoke(finalUser, finalModel)
                 }
                 userTranscriptBuffer.setLength(0)
-                if (_isSpeakerMuted.value || audioTrack == null || !isAiAudioPlaying.get()) {
+                if (_isSpeakerMuted.value || audioTrackInitFailed.get() || !isAiAudioPlaying.get()) {
                     isAiAudioPlaying.set(false)
                     _voiceState.value = if (_isMicMuted.value) VoiceCallState.IDLE else VoiceCallState.LISTENING
                 } else {
@@ -800,6 +803,7 @@ $clockContext"""
                     .build()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to create AudioTrack: ${e.message}")
+                audioTrackInitFailed.set(true)
                 audioTrack = null
                 isAiAudioPlaying.set(false)
                 return@launch
@@ -808,11 +812,13 @@ $clockContext"""
             if (track.state != AudioTrack.STATE_INITIALIZED) {
                 Log.w(TAG, "AudioTrack not initialized on current audio device; releasing.")
                 runCatching { track.release() }
+                audioTrackInitFailed.set(true)
                 audioTrack = null
                 isAiAudioPlaying.set(false)
                 return@launch
             }
 
+            audioTrackInitFailed.set(false)
             audioTrack = track
             try {
                 track.play()

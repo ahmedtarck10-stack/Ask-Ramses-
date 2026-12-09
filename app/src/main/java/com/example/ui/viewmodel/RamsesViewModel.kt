@@ -665,16 +665,25 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
                 errorCode == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
                 errorCode == android.speech.SpeechRecognizer.ERROR_AUDIO ||
                 errorCode == android.speech.SpeechRecognizer.ERROR_SERVER ||
-                errorCode == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                errorCode == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                errorCode == android.speech.SpeechRecognizer.ERROR_CLIENT ||
+                errorCode == 11 // ERROR_SERVER_DISCONNECTED
 
             if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value) {
-                if (isRecoverable) {
+                if (isRecoverable && !isLiveMicMuted.value && !_isLiveSpeechPaused.value) {
+                    val retryDelayMs = if (
+                        errorCode == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                        errorCode == android.speech.SpeechRecognizer.ERROR_CLIENT
+                    ) 850L else 550L
                     viewModelScope.launch {
-                        delay(650)
+                        delay(retryDelayMs)
                         if (
                             _isGeminiLiveActive.value &&
                             _usingFallbackLocalVoice.value &&
+                            !isLiveMicMuted.value &&
+                            !_isLiveSpeechPaused.value &&
                             _voiceCallState.value != VoiceCallState.SPEAKING &&
+                            _voiceCallState.value != VoiceCallState.THINKING &&
                             !ttsHelper.isSpeaking.value
                         ) {
                             _voiceCallState.value = VoiceCallState.LISTENING
@@ -1900,22 +1909,33 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
 
                 if (isVoice) {
                     speechHelper.stopListening()
-                    _voiceCallState.value = VoiceCallState.SPEAKING
+                    _liveModelSpeechTranscript.value = finalText
                     val langTag = if (_appLanguage.value == AppLanguage.ENGLISH) "en-US" else "ar-EG"
-
-                    ttsHelper.speak(finalText, languageCode = langTag) {
-                        viewModelScope.launch {
-                            // Wait for loudspeaker reverb to decay before reopening SpeechRecognizer
-                            delay(550)
-                            if (
-                                _isGeminiLiveActive.value &&
-                                _usingFallbackLocalVoice.value &&
-                                !ttsHelper.isSpeaking.value
-                            ) {
-                                _voiceCallState.value = VoiceCallState.LISTENING
-                                speechHelper.startListening(langTag)
+                    if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value && !isLiveSpeakerMuted.value && !_isLiveSpeechPaused.value) {
+                        _voiceCallState.value = VoiceCallState.SPEAKING
+                        ttsHelper.speak(finalText, languageCode = null) {
+                            viewModelScope.launch {
+                                // Wait for loudspeaker reverb to decay before reopening SpeechRecognizer
+                                delay(450)
+                                if (
+                                    _isGeminiLiveActive.value &&
+                                    _usingFallbackLocalVoice.value &&
+                                    !isLiveMicMuted.value &&
+                                    !_isLiveSpeechPaused.value &&
+                                    !ttsHelper.isSpeaking.value
+                                ) {
+                                    _voiceCallState.value = VoiceCallState.LISTENING
+                                    speechHelper.startListening(langTag)
+                                } else if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value && _voiceCallState.value == VoiceCallState.SPEAKING) {
+                                    _voiceCallState.value = VoiceCallState.IDLE
+                                }
                             }
                         }
+                    } else if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value && !isLiveMicMuted.value && !_isLiveSpeechPaused.value) {
+                        _voiceCallState.value = VoiceCallState.LISTENING
+                        speechHelper.startListening(langTag)
+                    } else if (_isGeminiLiveActive.value) {
+                        _voiceCallState.value = VoiceCallState.IDLE
                     }
                 } else if (_is3DViewMode.value && _isAutoSpeakEnabled.value && finalText.isNotBlank() && !result.isError) {
                     speakMessage(finalText.take(3500), messageId = tempRamsesId)
@@ -2098,6 +2118,13 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        if (isLiveSpeakerMuted.value) {
+            if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value) {
+                beginListeningSafely()
+            }
+            return
+        }
+
         ttsHelper.speak(greeting, languageCode = langTag) {
             beginListeningSafely()
         }
@@ -2105,7 +2132,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
         // Safety watchdog in case device OEM TTS engine lacks voice data or delays initialization
         viewModelScope.launch {
             delay(4500)
-            if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value && !ttsHelper.isSpeaking.value) {
+            if (_isGeminiLiveActive.value && _usingFallbackLocalVoice.value && !ttsHelper.isSpeakingOrPending()) {
                 beginListeningSafely()
             }
         }
@@ -2124,27 +2151,42 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleLiveMicMute() {
         _isLiveSpeechPaused.value = false
-        if (!_usingFallbackLocalVoice.value) {
-            geminiLiveClient.toggleMicMuted()
+        val nowMuted = geminiLiveClient.toggleMicMuted()
+        if (_usingFallbackLocalVoice.value && _isGeminiLiveActive.value) {
+            if (nowMuted) {
+                speechHelper.stopListening()
+                if (_voiceCallState.value == VoiceCallState.LISTENING) {
+                    _voiceCallState.value = VoiceCallState.IDLE
+                }
+            } else if (_voiceCallState.value != VoiceCallState.SPEAKING && _voiceCallState.value != VoiceCallState.THINKING) {
+                _voiceCallState.value = VoiceCallState.LISTENING
+                val langTag = if (_appLanguage.value == AppLanguage.ENGLISH) "en-US" else "ar-EG"
+                speechHelper.startListening(langTag)
+            }
         }
     }
 
     fun toggleLiveSpeakerMute() {
-        if (!_usingFallbackLocalVoice.value) {
-            geminiLiveClient.toggleSpeakerMuted()
-        } else {
+        val nowMuted = geminiLiveClient.toggleSpeakerMuted()
+        if (_usingFallbackLocalVoice.value && nowMuted) {
+            val wasSpeaking = _voiceCallState.value == VoiceCallState.SPEAKING || ttsHelper.isSpeakingOrPending()
             ttsHelper.stop()
+            if (wasSpeaking && _isGeminiLiveActive.value && !isLiveMicMuted.value && !_isLiveSpeechPaused.value) {
+                _voiceCallState.value = VoiceCallState.LISTENING
+                val langTag = if (_appLanguage.value == AppLanguage.ENGLISH) "en-US" else "ar-EG"
+                speechHelper.startListening(langTag)
+            }
         }
     }
 
     fun startListeningForGeminiLive() {
         _isLiveSpeechPaused.value = false
+        geminiLiveClient.setMicMuted(false)
         if (!_usingFallbackLocalVoice.value) {
-            geminiLiveClient.setMicMuted(false)
             geminiLiveClient.interruptModelSpeech()
         } else {
-            _voiceCallState.value = VoiceCallState.LISTENING
             ttsHelper.stop()
+            _voiceCallState.value = VoiceCallState.LISTENING
             val langTag = if (_appLanguage.value == AppLanguage.ENGLISH) "en-US" else "ar-EG"
             speechHelper.startListening(langTag)
         }
@@ -2154,6 +2196,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
         if (!_usingFallbackLocalVoice.value) {
             geminiLiveClient.setMicMuted(true)
         } else {
+            geminiLiveClient.setMicMuted(true)
             speechHelper.stopListening()
             if (_voiceCallState.value == VoiceCallState.LISTENING) {
                 _voiceCallState.value = VoiceCallState.IDLE
@@ -2283,6 +2326,7 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun speakMessage(text: String, messageId: String? = null) {
         speechHelper.stopListening()
+        ttsHelper.setVoiceGender(_voiceGender.value)
         _speakingMessageId.value = messageId
         _lastSpokenText = text
         val langTag = if (_appLanguage.value == AppLanguage.ENGLISH) "en-US" else "ar-EG"
@@ -2295,16 +2339,14 @@ class RamsesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleSpeakMessage(messageId: String?, text: String) {
-        val currentlySpeaking = isSpeaking.value || ttsHelper.isSpeaking.value
-        val sameOrActiveTarget = (currentlySpeaking && (
+        val activelySpeaking = isSpeaking.value || ttsHelper.isSpeakingOrPending()
+        val sameTarget = (
             messageId == null ||
                 _speakingMessageId.value == null ||
                 _speakingMessageId.value == messageId ||
                 _lastSpokenText == text
-            )) ||
-            (messageId != null && _speakingMessageId.value == messageId) ||
-            (messageId == null && _lastSpokenText == text && _lastSpokenText != null)
-        if (sameOrActiveTarget) {
+            )
+        if (activelySpeaking && sameTarget) {
             stopSpeaking()
         } else {
             speakMessage(text = text, messageId = messageId)
