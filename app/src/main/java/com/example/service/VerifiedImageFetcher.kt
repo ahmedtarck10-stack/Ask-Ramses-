@@ -69,19 +69,20 @@ class VerifiedImageFetcher(
                 .build()
         }
 
-        private const val ARABIC_PHOTO_WORD = "(?:صورة|صوره|صور)"
-        private const val ARABIC_LINK_PREP = "(?:\\s+(?:حقيقية|حقيقيه|موثقة|موثقه|جميلة|جميله|واضحة|واضحه))?(?:\\s+(?:عن|من|إلى|الى|لـ))?"
+        private const val ARABIC_PHOTO_WORD = "(?:صورة|صوره|صور|شكل)"
+        private const val ARABIC_LINK_PREP = "(?:\\s+(?:حقيقية|حقيقيه|موثقة|موثقه|جميلة|جميله|واضحة|واضحه|بتاعة|بتاعت|بتاع))?(?:\\s+(?:عن|من|إلى|الى|لـ|على))?"
 
         private val IMAGE_COMMAND_PREFIXES = Regex(
             pattern = "(?i)^\\s*(?:" +
-                "(?:عايزك|ممكن|لو\\s+سمحت|من\\s+فضلك|هل\\s+يمكن(?:ك)?)\\s+(?:ان(?:ك)?\\s+)?(?:تجيب(?:ي)?\\s*لي|يجيب\\s*لي|جيب\\s*لي|تجيبلي|يجيبلي|ترد\\s+عليا\\s+ب|توريني|تعرض(?:ي)?\\s*لي|تبعت(?:ي)?\\s*لي|تحضر\\s*لي)\\s*$ARABIC_PHOTO_WORD$ARABIC_LINK_PREP|" +
-                "(?:تجيب(?:ي)?\\s*لي|يجيب\\s*لي|جيب\\s*لي|تجيبلي|يجيبلي|جيبلي|هات\\s*لي|هاتلي|وريني|اعرض(?:ي)?\\s*لي|اعرض|ابعت\\s*لي|ابعتلي|ابعت|اديني|اعطني|ارسل\\s*لي|عايز|محتاج|اريد|ممكن|رد\\s+عليا\\s+ب|رد\\s+ب)\\s*$ARABIC_PHOTO_WORD$ARABIC_LINK_PREP|" +
+                "(?:عايزك|ممكن|تقدر|لو\\s+سمحت|من\\s+فضلك|هل\\s+يمكن(?:ك)?)\\s+(?:ان(?:ك)?\\s+)?(?:تجيب(?:ي)?\\s*لي|يجيب\\s*لي|جيب\\s*لي|تجيبلي|يجيبلي|ترد\\s+عليا\\s+ب|توريني|تفرجني(?:\\s+على)?|تعرض(?:ي)?\\s*لي|تبعت(?:ي)?\\s*لي|تحضر\\s*لي|تبحث(?:\\s+لي)?\\s+عن|تدور(?:\\s+لي)?\\s+على)\\s*$ARABIC_PHOTO_WORD$ARABIC_LINK_PREP|" +
+                "(?:عايز\\s+اشوف|نفسي\\s+اشوف|فرجني\\s+على|فرجني|دور\\s+على|دورلي\\s+على|ابحث\\s+عن|ابحث\\s+لي\\s+عن|تجيب(?:ي)?\\s*لي|يجيب\\s*لي|جيب\\s*لي|تجيبلي|يجيبلي|جيبلي|هات\\s*لي|هاتلي|وريني|ورينا|اعرض(?:ي)?\\s*لي|اعرض|ابعت\\s*لي|ابعتلي|ابعت|اديني|اعطني|ارسل\\s*لي|حطلي|حط\\s+لي)\\s*$ARABIC_PHOTO_WORD$ARABIC_LINK_PREP|" +
                 "ارسملي\\s*$ARABIC_PHOTO_WORD|ارسم\\s*$ARABIC_PHOTO_WORD|ارسم|" +
                 "اعمللي\\s*$ARABIC_PHOTO_WORD|اعمل\\s*$ARABIC_PHOTO_WORD|" +
                 "ولد\\s*$ARABIC_PHOTO_WORD|ولّد\\s*$ARABIC_PHOTO_WORD|توليد\\s*$ARABIC_PHOTO_WORD|" +
                 "$ARABIC_PHOTO_WORD$ARABIC_LINK_PREP|" +
-                "show\\s+me\\s+(?:a\\s+)?(?:verified\\s+)?(?:real\\s+)?(?:photo|picture|image)\\s+(?:of|for|about)?|" +
+                "show\\s+me\\s+(?:a\\s+|the\\s+)?(?:verified\\s+)?(?:real\\s+)?(?:photo|picture|image)\\s+(?:of|for|about)?|" +
                 "reply\\s+with\\s+(?:an\\s+)?(?:image|photo|picture)\\s+(?:of|for|about)?|" +
+                "search\\s+(?:for\\s+)?(?:an\\s+)?(?:image|photo|picture)\\s+(?:of|for|about)?|" +
                 "find\\s+(?:an\\s+)?(?:image|photo|picture)\\s+(?:of|for|about)?|" +
                 "get\\s+(?:me\\s+)?(?:an\\s+)?(?:image|photo|picture)\\s+(?:of|for|about)?|" +
                 "bring\\s+(?:me\\s+)?(?:an\\s+)?(?:image|photo|picture)\\s+(?:of|for|about)?|" +
@@ -91,7 +92,7 @@ class VerifiedImageFetcher(
         )
 
         private val IMAGE_FLUFF_WORDS = Regex(
-            "(?i)\\b(?:حقيقية|حقيقيه|موثقة|موثقه|من المرجع|من الكتب|من النت|من الانترنت|وقت الغروب|بالله عليك|لو سمحت|من فضلك|داخل البرنامج|في البرنامج|please|verified|real|authentic|from book|from internet)\\b"
+            "(?i)(?:من\\s+المرجع|من\\s+الكتب|من\\s+النت|على\\s+النت|من\\s+الانترنت|من\\s+الإنترنت|على\\s+الإنترنت|من\\s+جوجل|على\\s+جوجل|من\\s+الويب|وقت\\s+الغروب|بالله\\s+عليك|لو\\s+سمحت|من\\s+فضلك|داخل\\s+البرنامج|في\\s+البرنامج|بتاعة|بتاعت|بتاع|حقيقية|حقيقيه|موثقة|موثقه|الشهير|المعروف|\\bplease\\b|\\bverified\\b|\\breal\\b|\\bauthentic\\b|from\\s+book|from\\s+the\\s+internet|from\\s+internet|from\\s+the\\s+web|from\\s+google)"
         )
 
         private val REJECTED_FILE_PATTERNS = listOf(
@@ -110,18 +111,65 @@ class VerifiedImageFetcher(
                 .replace("🎨", " ")
                 .replace("🏛️", " ")
                 .trim()
-            repeat(3) {
+            repeat(4) {
                 cleaned = IMAGE_COMMAND_PREFIXES.replace(cleaned, "").trim()
             }
             cleaned = IMAGE_FLUFF_WORDS.replace(cleaned, " ")
             cleaned = cleaned
-                .replace(Regex("^(?:لـ|عن|من|بـ)\\s+"), "")
+                .replace(Regex("^(?:لـ|عن|من|بـ|على)\\s+"), "")
+                .replace(Regex("^(?:الشخص\\s+اللي\\s+اسمه|شخص\\s+اسمه|اسمه)\\s+"), "")
                 .replace(Regex("^لل(?=\\S{2,})"), "ال")
                 .replace(Regex("^ل(?=(?:معبد|تمثال|مقبر|هرم|اهرام|أهرام|متحف|مسل|ملك|ابو|أبو|قصر|وادي|رمسيس|توت|نفرتاري|نفرتيتي|حتشبسوت|خوفو|خفرع|منقرع|اخناتون|أخناتون|تحتمس|سيتي|حورس|أنوبيس|إيزيس|أوزوريس))"), "")
                 .replace(Regex("[؟?!.,،؛:\"'«»()\\[\\]{}]"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
             return cleaned
+        }
+
+        fun expandSearchQueryVariants(cleanedQuery: String): List<String> {
+            val variants = linkedSetOf<String>()
+            if (cleanedQuery.length < 2) return emptyList()
+            variants.add(cleanedQuery)
+
+            // Handle Arabic prepositional 'ل' attached to any person's name (e.g., "لمحمد صلاح" -> "محمد صلاح", "لأحمد زويل" -> "أحمد زويل")
+            if (cleanedQuery.startsWith("ل") && !cleanedQuery.startsWith("لل") && cleanedQuery.length >= 4) {
+                val withoutLam = cleanedQuery.drop(1).trim()
+                if (withoutLam.length >= 2) {
+                    variants.add(withoutLam)
+                }
+            }
+
+            // Strip Arabic/English role or royal prefixes so exact Wikipedia/Wikidata titles match cleanly
+            val rolePrefixRegex = Regex(
+                "(?i)^(?:الملك|الملكة|الفرعون|الرئيس|الزعيم|الامير|الأمير|الاميرة|الأميرة|اللاعب|الكابتن|النجم|الفنان|الفنانة|الممثل|الممثلة|المطرب|المطربة|العالم|الدكتور|الدكتورة|دكتور|المهندس|الشيخ|الامام|الإمام|الشخص|king|queen|pharaoh|president|player|artist|doctor|dr\\.?|sir)\\s+"
+            )
+            for (base in variants.toList()) {
+                val stripped = rolePrefixRegex.replace(base, "").trim()
+                if (stripped.length >= 2 && stripped != base) {
+                    variants.add(stripped)
+                }
+            }
+            return variants.toList()
+        }
+
+        fun parseWikidataImageTitle(jsonBody: String): String? {
+            if (jsonBody.isBlank()) return null
+            val entities = JSONObject(jsonBody).optJSONObject("entities") ?: return null
+            val keys = entities.keys()
+            while (keys.hasNext()) {
+                val entityObj = entities.optJSONObject(keys.next()) ?: continue
+                val claims = entityObj.optJSONObject("claims") ?: continue
+                val p18Arr = claims.optJSONArray("P18") ?: continue
+                if (p18Arr.length() == 0) continue
+                val fileName = p18Arr.optJSONObject(0)
+                    ?.optJSONObject("mainsnak")
+                    ?.optJSONObject("datavalue")
+                    ?.optString("value")
+                    ?.trim()
+                    .orEmpty()
+                if (fileName.isNotBlank()) return fileName
+            }
+            return null
         }
 
         fun parseStartPageNumber(rawPageRange: String?): Int? {
@@ -304,43 +352,44 @@ class VerifiedImageFetcher(
         val isArabic = appLanguage == AppLanguage.ARABIC
         val cleanedQuery = cleanImageSearchQuery(prompt)
         val prefersBookRef = prompt.contains("مرجع") || prompt.contains("الكتاب") ||
-            prompt.contains("PDF", ignoreCase = true) || prompt.contains("reference", ignoreCase = true)
+            prompt.contains("صفحة") || prompt.contains("PDF", ignoreCase = true) ||
+            prompt.contains("reference", ignoreCase = true) || prompt.contains("book page", ignoreCase = true)
 
-        // 1. Check Reference Books (uploaded PDFs stored in filesDir/rag_pdfs/{bookId}.pdf)
+        // 1. Only render Reference Book PDF page first when user explicitly asks for a book/PDF page
         val referenceReply = tryRenderMatchingPdfPage(
             passages = matchedPassages,
             isArabic = isArabic
         )
-        if (referenceReply != null && (prefersBookRef || referenceReply.bitmap != null)) {
+        if (prefersBookRef && referenceReply != null && referenceReply.bitmap != null) {
             return@withContext referenceReply
         }
 
-        // 2. Build search queries for verified Wikipedia / Wikimedia Commons photographs
+        // 2. Build expanded search queries for verified Wikipedia / Wikidata P18 / Wikimedia Commons photographs
         val searchQueries = linkedSetOf<String>()
         if (cleanedQuery.length >= 2) {
             searchQueries.add(cleanedQuery)
-            val withoutRoyalTitle = cleanedQuery
-                .replace(Regex("^(?:الملك|الملكة|الفرعون|الامبراطور|الأمير|الأميرة)\\s+"), "")
-                .trim()
-            if (withoutRoyalTitle.length >= 2 && withoutRoyalTitle != cleanedQuery) {
-                searchQueries.add(withoutRoyalTitle)
-            }
         }
-        // Add known canonical Egyptian monument/entity aliases for super-reliable visual accuracy
         resolveVerifiedEgyptologyAlias(cleanedQuery)?.let { alias ->
             searchQueries.add(alias)
         }
+        searchQueries.addAll(expandSearchQueryVariants(cleanedQuery))
         if (matchedPassages.isNotEmpty() && cleanedQuery.length < 10) {
             val topPassage = matchedPassages.first().chunk
             searchQueries.add(cleanImageSearchQuery(topPassage.folderTitle))
         }
 
         val candidates = mutableListOf<WebImageCandidate>()
-        for (q in searchQueries.take(4)) {
+        for (q in searchQueries.take(5)) {
             candidates.addAll(queryWikipediaByTitle(q, if (isArabic) "ar" else "en"))
             candidates.addAll(queryWikipediaWithImages(q, if (isArabic) "ar" else "en"))
             candidates.addAll(queryWikipediaByTitle(q, if (isArabic) "en" else "ar"))
             candidates.addAll(queryWikipediaWithImages(q, if (isArabic) "en" else "ar"))
+            if (candidates.size < 4) {
+                queryWikidataEntityImage(q, if (isArabic) "ar" else "en")?.let { candidates.add(it) }
+                if (candidates.size < 3) {
+                    queryWikidataEntityImage(q, if (isArabic) "en" else "ar")?.let { candidates.add(it) }
+                }
+            }
             if (candidates.size < 4) {
                 candidates.addAll(queryWikimediaCommons(q))
             }
@@ -348,6 +397,7 @@ class VerifiedImageFetcher(
                 queryWikipediaRestSummary(q, if (isArabic) "ar" else "en")?.let { candidates.add(it) }
                 queryWikipediaRestSummary(q, if (isArabic) "en" else "ar")?.let { candidates.add(it) }
             }
+            if (candidates.size >= 4) break
         }
 
         val rankedCandidates = candidates
@@ -396,7 +446,10 @@ class VerifiedImageFetcher(
             )
         }
 
-        // 3. Honest fallback when offline or no verified image exists (never fake or hallucinate!)
+        // 3. Fallback to PDF page render if online lookup returned no usable image, else honest offline note
+        if (referenceReply != null && referenceReply.bitmap != null) {
+            return@withContext referenceReply
+        }
         val passageFallback = matchedPassages.firstOrNull()
         val offlineMsg = if (isArabic) {
             buildString {
@@ -638,6 +691,68 @@ ${passage.chunk.content.take(420).trim()}"""
         } catch (e: Exception) {
             Log.w(TAG, "Wikimedia Commons image lookup error: ${e.message}")
             emptyList()
+        }
+    }
+
+    private fun queryWikidataEntityImage(query: String, lang: String): WebImageCandidate? {
+        return try {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val searchUrl = "https://www.wikidata.org/w/api.php" +
+                "?action=wbsearchentities&search=$encoded&language=$lang&uselang=$lang&type=item&limit=3&format=json"
+            val searchReq = Request.Builder()
+                .url(searchUrl)
+                .header("User-Agent", USER_AGENT)
+                .get()
+                .build()
+            var qId = ""
+            var entityLabel = query
+            var entityDesc = ""
+            httpClient.newCall(searchReq).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("search") ?: return null
+                if (arr.length() == 0) return null
+                val first = arr.optJSONObject(0) ?: return null
+                qId = first.optString("id").trim()
+                entityLabel = first.optString("label").trim().ifBlank { query }
+                entityDesc = first.optString("description").trim()
+            }
+            if (qId.isBlank()) return null
+
+            val entityUrl = "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=$qId&props=claims&format=json"
+            val entityReq = Request.Builder()
+                .url(entityUrl)
+                .header("User-Agent", USER_AGENT)
+                .get()
+                .build()
+            var fileName: String? = null
+            httpClient.newCall(entityReq).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                fileName = parseWikidataImageTitle(resp.body?.string().orEmpty())
+            }
+            val cleanFile = fileName?.takeIf { it.isNotBlank() } ?: return null
+            val encodedFile = URLEncoder.encode(cleanFile.replace(' ', '_'), "UTF-8").replace("+", "%20")
+            val imageUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/$encodedFile?width=1080"
+            val mime = when {
+                cleanFile.lowercase().endsWith(".png") -> "image/png"
+                cleanFile.lowercase().endsWith(".webp") -> "image/webp"
+                cleanFile.lowercase().endsWith(".svg") -> "image/svg+xml"
+                else -> "image/jpeg"
+            }
+            if (!isAcceptableMediaUrl(imageUrl, mime, query)) return null
+            WebImageCandidate(
+                title = entityLabel,
+                imageUrl = imageUrl,
+                pageUrl = "https://www.wikidata.org/wiki/$qId",
+                mimeType = mime,
+                width = 1080,
+                height = 1080,
+                description = entityDesc,
+                sourceName = if (lang == "ar") "ويكي بيانات (Wikidata)" else "Wikidata",
+                relevanceScore = 20.0
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Wikidata P18 lookup error ($lang): ${e.message}")
+            null
         }
     }
 

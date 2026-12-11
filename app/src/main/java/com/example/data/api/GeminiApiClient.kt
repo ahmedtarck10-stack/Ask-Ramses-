@@ -136,18 +136,28 @@ class GeminiApiClient(
             "اعمل صوره", "اعملي صوره", "انشئ صوره", "صمم صوره", "صمملي صوره",
             "ابعت صوره", "ابعتلي صوره", "ابعت لي صوره",
             "رد بصوره", "رد عليا بصوره", "ترد عليا بصوره",
-            "وريني صوره", "وريني صور",
-            "هات صوره", "هاتلي صوره", "هات لي صوره",
+            "وريني صوره", "وريني صور", "وريني شكل", "ورينا صوره",
+            "فرجني على صوره", "فرجني صوره", "اشوف صوره", "اشوف صور", "عايز اشوف", "نفسي اشوف",
+            "هات صوره", "هاتلي صوره", "هات لي صوره", "هات من النت", "جيب من النت",
             "يجيب لي صوره", "تجيب لي صوره", "جيب لي صوره", "يجيبلي صوره", "تجيبلي صوره", "جيبلي صوره",
-            "عايز صوره", "عايز صور", "ممكن صوره", "اريد صوره",
-            "اديني صوره", "اعطني صوره", "ارسل لي صوره",
+            "تقدر تجيب صوره", "تقدر تجيبلي صوره", "ممكن تجيب صوره", "ممكن تجيبلي صوره", "ممكن توريني",
+            "ابحث عن صوره", "ابحث لي عن صوره", "دور على صوره", "دورلي على صوره",
+            "عايز صوره", "عايز صور", "ممكن صوره", "اريد صوره", "محتاج صوره",
+            "اديني صوره", "اعطني صوره", "ارسل لي صوره", "احضر لي صوره", "حطلي صوره",
             "اعرض صوره", "اعرض لي صوره", "اعرض صور",
-            "صوره حقيقيه", "صوره موثقه", "صوره للملك", "صوره للملكه", "صوره ل", "صور ل", "صوره عن", "صور عن",
+            "صوره من النت", "صور من النت", "صوره على النت", "صوره من جوجل",
+            "صوره حقيقيه", "صوره موثقه", "صوره للملك", "صوره للملكه", "صوره لشخص", "صوره شخص",
+            "صوره اللاعب", "صوره الفنان", "صوره العالم", "صوره الرئيس", "صوره الدكتور", "صوره الشيخ",
+            "صوره بتاع", "صوره بتاعه", "صوره بتاعت",
+            "صوره ل", "صور ل", "صوره عن", "صور عن",
             "تخيل صوره", "لوحه فنيه",
             "generate an image", "generate image", "create an image", "create image",
             "draw ", "draw me", "make an image", "make image", "reply with an image",
-            "reply with image", "show me a photo", "show me an image", "show me a picture",
-            "find an image", "get me an image", "get me a photo", "bring me a photo", "bring me an image",
+            "reply with image", "show me a photo", "show me the photo", "show me an image",
+            "show me a picture", "show me picture", "show me photo", "show me image",
+            "find an image", "find a photo", "find a picture", "search for an image", "search for a photo",
+            "get me an image", "get me a photo", "get me a picture", "bring me a photo", "bring me an image",
+            "photo from the internet", "image from the web", "picture from google",
             "verified photo", "verified image", "picture of ", "photo of ", "image of ",
             "illustrate ", "paint a ", "sketch a ", "render an image"
         )
@@ -166,7 +176,17 @@ class GeminiApiClient(
             if (hasAttachedImage && IMAGE_ANALYSIS_PATTERNS.any { normalized.contains(it) || lower.contains(it) }) {
                 return false
             }
-            return IMAGE_GEN_PATTERNS.any { normalized.contains(it) || lower.contains(it) }
+            if (IMAGE_GEN_PATTERNS.any { normalized.contains(it) || lower.contains(it) }) {
+                return true
+            }
+            val words = normalized.split(" ").filter { it.isNotBlank() }
+            if (!hasAttachedImage && words.size in 2..12 && (words.first() == "صوره" || words.first() == "صور")) {
+                val second = words.getOrNull(1).orEmpty()
+                if (second !in setOf("عامه", "جيده", "سيئه", "واضحه", "جميله", "افضل", "اكبر")) {
+                    return true
+                }
+            }
+            return false
         }
 
         fun sanitizeApiKey(raw: String?): String {

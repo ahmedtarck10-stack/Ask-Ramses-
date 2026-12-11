@@ -1078,6 +1078,488 @@ function autoResizeChatInput() {
 }
 
 // =========================================================================
+// Live Internet Image Search (Tutankhamun, Any Person, Monument, or Topic)
+// =========================================================================
+const WEB_IMAGE_REJECTED_PATTERNS = [
+  "commons-logo", "wikidata-logo", "wikipedia-logo", "wikipedia_logo",
+  "wikimedia-logo", "wikimedia_logo", "nuvola", "crystal_clear",
+  "ambox", "padlock", "question_book", "edit-clear", "disambig", "folder_hex",
+  "symbol_", "icon_", "stub", "blue_pencil", "red_pencil", "gnome-", "gtk-",
+  "flag_of_", "location_map", "locator_map", "map_of_"
+];
+
+function normalizeWebImageArabic(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[؟?!.,،؛:"'«»()\[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const WEB_IMAGE_REQUEST_PATTERNS = [
+  "ارسم", "ارسملي", "ارسمي", "رسمه", "ولد صوره", "توليد صوره",
+  "اعمل صوره", "اعملي صوره", "انشئ صوره", "صمم صوره", "صمملي صوره",
+  "ابعت صوره", "ابعتلي صوره", "ابعت لي صوره",
+  "رد بصوره", "رد عليا بصوره", "ترد عليا بصوره",
+  "وريني صوره", "وريني صور", "وريني شكل", "ورينا صوره",
+  "فرجني على صوره", "فرجني صوره", "اشوف صوره", "اشوف صور", "عايز اشوف", "نفسي اشوف",
+  "هات صوره", "هاتلي صوره", "هات لي صوره", "هات من النت", "جيب من النت",
+  "يجيب لي صوره", "تجيب لي صوره", "جيب لي صوره", "يجيبلي صوره", "تجيبلي صوره", "جيبلي صوره",
+  "تقدر تجيب صوره", "تقدر تجيبلي صوره", "ممكن تجيب صوره", "ممكن تجيبلي صوره", "ممكن توريني",
+  "ابحث عن صوره", "ابحث لي عن صوره", "دور على صوره", "دورلي على صوره",
+  "عايز صوره", "عايز صور", "ممكن صوره", "اريد صوره", "محتاج صوره",
+  "اديني صوره", "اعطني صوره", "ارسل لي صوره", "احضر لي صوره", "حطلي صوره",
+  "اعرض صوره", "اعرض لي صوره", "اعرض صور",
+  "صوره من النت", "صور من النت", "صوره على النت", "صوره من جوجل",
+  "صوره حقيقيه", "صوره موثقه", "صوره للملك", "صوره للملكه", "صوره لشخص", "صوره شخص",
+  "صوره اللاعب", "صوره الفنان", "صوره العالم", "صوره الرئيس", "صوره الدكتور", "صوره الشيخ",
+  "صوره بتاع", "صوره بتاعه", "صوره بتاعت",
+  "صوره ل", "صور ل", "صوره عن", "صور عن",
+  "generate an image", "generate image", "create an image", "create image",
+  "draw ", "draw me", "make an image", "make image", "reply with an image",
+  "reply with image", "show me a photo", "show me the photo", "show me an image",
+  "show me a picture", "show me picture", "show me photo", "show me image",
+  "find an image", "find a photo", "find a picture", "search for an image", "search for a photo",
+  "get me an image", "get me a photo", "get me a picture", "bring me a photo", "bring me an image",
+  "photo from the internet", "image from the web", "picture from google",
+  "verified photo", "verified image", "picture of ", "photo of ", "image of "
+];
+
+const WEB_IMAGE_ANALYSIS_PATTERNS = [
+  "حلل هذه الصوره", "ما هذه الصوره", "اشرح الصوره",
+  "ماذا في الصوره", "اقرا الصوره", "analyze this image", "describe this image",
+  "what is in this image", "explain this image"
+];
+
+function isWebImageRequest(prompt, hasAttachedImage = false) {
+  const trimmed = String(prompt || "").trim();
+  if (!trimmed) return false;
+  const normalized = normalizeWebImageArabic(trimmed);
+  const lower = trimmed.toLowerCase();
+  if (hasAttachedImage && WEB_IMAGE_ANALYSIS_PATTERNS.some((p) => normalized.includes(p) || lower.includes(p))) {
+    return false;
+  }
+  if (WEB_IMAGE_REQUEST_PATTERNS.some((p) => normalized.includes(p) || lower.includes(p))) {
+    return true;
+  }
+  const words = normalized.split(" ").filter(Boolean);
+  if (!hasAttachedImage && words.length >= 2 && words.length <= 12 && (words[0] === "صوره" || words[0] === "صور")) {
+    const second = words[1] || "";
+    if (!["عامه", "جيده", "سيئه", "واضحه", "جميله", "افضل", "اكبر"].includes(second)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const WEB_IMAGE_CMD_PREFIX_RE = /^(?:(?:عايزك|ممكن|تقدر|لو\s+سمحت|من\s+فضلك|هل\s+يمكن(?:ك)?)\s+(?:ان(?:ك)?\s+)?(?:تجيب(?:ي)?\s*لي|يجيب\s*لي|جيب\s*لي|تجيبلي|يجيبلي|ترد\s+عليا\s+ب|توريني|تفرجني(?:\s+على)?|تعرض(?:ي)?\s*لي|تبعت(?:ي)?\s*لي|تحضر\s*لي|تبحث(?:\s+لي)?\s+عن|تدور(?:\s+لي)?\s+على)\s*(?:صورة|صوره|صور|شكل)(?:\s+(?:حقيقية|حقيقيه|موثقة|موثقه|جميلة|جميله|واضحة|واضحه|بتاعة|بتاعت|بتاع))?(?:\s+(?:عن|من|إلى|الى|لـ|على))?|(?:عايز\s+اشوف|نفسي\s+اشوف|فرجني\s+على|فرجني|دور\s+على|دورلي\s+على|ابحث\s+عن|ابحث\s+لي\s+عن|تجيب(?:ي)?\s*لي|يجيب\s*لي|جيب\s*لي|تجيبلي|يجيبلي|جيبلي|هات\s*لي|هاتلي|وريني|ورينا|اعرض(?:ي)?\s*لي|اعرض|ابعت\s*لي|ابعتلي|ابعت|اديني|اعطني|ارسل\s*لي|حطلي|حط\s+لي|عايز|محتاج|اريد)\s*(?:صورة|صوره|صور|شكل)(?:\s+(?:حقيقية|حقيقيه|موثقة|موثقه|جميلة|جميله|واضحة|واضحه|بتاعة|بتاعت|بتاع))?(?:\s+(?:عن|من|إلى|الى|لـ|على))?|(?:صورة|صوره|صور|شكل)(?:\s+(?:حقيقية|حقيقيه|موثقة|موثقه|جميلة|جميله|واضحة|واضحه|بتاعة|بتاعت|بتاع))?(?:\s+(?:عن|من|إلى|الى|لـ|على))?|show\s+me\s+(?:a\s+|the\s+)?(?:verified\s+)?(?:real\s+)?(?:photo|picture|image)\s+(?:of|for|about)?|search\s+(?:for\s+)?(?:an?\s+)?(?:image|photo|picture)\s+(?:of|for|about)?|find\s+(?:an?\s+)?(?:image|photo|picture)\s+(?:of|for|about)?|get\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)\s+(?:of|for|about)?|bring\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)\s+(?:of|for|about)?|photo\s+of|picture\s+of|image\s+of)\s*/i;
+const WEB_IMAGE_FLUFF_RE = /(?:من\s+المرجع|من\s+الكتب|من\s+النت|على\s+النت|من\s+الانترنت|من\s+الإنترنت|على\s+الإنترنت|من\s+جوجل|على\s+جوجل|من\s+الويب|وقت\s+الغروب|بالله\s+عليك|لو\s+سمحت|من\s+فضلك|داخل\s+البرنامج|في\s+البرنامج|بتاعة|بتاعت|بتاع|حقيقية|حقيقيه|موثقة|موثقه|الشهير|المعروف|\bplease\b|\bverified\b|\breal\b|\bauthentic\b|from\s+book|from\s+the\s+internet|from\s+internet|from\s+the\s+web|from\s+google)/gi;
+
+function cleanWebImageQuery(rawPrompt) {
+  let cleaned = String(rawPrompt || "").replace(/[🖼️🎨🏛️]/g, " ").trim();
+  for (let i = 0; i < 4; i++) {
+    cleaned = cleaned.replace(WEB_IMAGE_CMD_PREFIX_RE, "").trim();
+  }
+  cleaned = cleaned.replace(WEB_IMAGE_FLUFF_RE, " ");
+  cleaned = cleaned
+    .replace(/^(?:لـ|عن|من|بـ|على)\s+/, "")
+    .replace(/^(?:الشخص\s+اللي\s+اسمه|شخص\s+اسمه|اسمه)\s+/, "")
+    .replace(/^لل(?=\S{2,})/, "ال")
+    .replace(/[؟?!.,،؛:"'«»()\[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned;
+}
+
+function resolveWebEgyptologyImageAlias(cleaned) {
+  const norm = normalizeWebImageArabic(cleaned);
+  if (norm.includes("ابو سمبل") || norm.includes("abu simbel")) return "Abu Simbel temples";
+  if (norm.includes("تمثال رمسيس") || norm.includes("المتحف المصري الكبير")) return "Colossus of Ramesses II Grand Egyptian Museum";
+  if (norm.includes("الرامسيوم") || norm.includes("ramesseum")) return "Ramesseum";
+  if (norm.includes("الكرنك") || norm.includes("karnak")) return "Karnak Temple Complex";
+  if (norm.includes("معبد الاقصر") || norm.includes("luxor temple")) return "Luxor Temple";
+  if (norm.includes("قادش") || norm.includes("kadesh")) return "Battle of Kadesh relief";
+  if (norm.includes("نفرتاري") || norm.includes("nefertari")) return "Nefertari temple Abu Simbel";
+  if (norm.includes("نفرتيتي") || norm.includes("nefertiti")) return "Nefertiti bust";
+  if (norm.includes("حتشبسوت") || norm.includes("hatshepsut")) return "Hatshepsut";
+  if (norm.includes("توت عنخ") || norm.includes("tutankhamun") || norm.includes("tutankhamen")) return "Mask of Tutankhamun";
+  if (norm.includes("خوفو") || norm.includes("khufu")) return "Great Pyramid of Giza";
+  if (norm.includes("خفرع") || norm.includes("khafre")) return "Pyramid of Khafre";
+  if (norm.includes("منقرع") || norm.includes("menkaure")) return "Pyramid of Menkaure";
+  if (norm.includes("اخناتون") || norm.includes("akhenaten")) return "Akhenaten";
+  if (norm.includes("تحتمس") || norm.includes("thutmose")) return "Thutmose III";
+  if (norm.includes("سيتي") || norm.includes("seti")) return "Seti I";
+  if (norm.includes("حورس") || norm.includes("horus")) return "Horus";
+  if (norm.includes("انوبيس") || norm.includes("anubis")) return "Anubis";
+  if (norm.includes("ايزيس") || norm.includes("isis")) return "Isis";
+  if (norm.includes("اوزوريس") || norm.includes("osiris")) return "Osiris";
+  if (norm.includes("ابو الهول") || norm.includes("sphinx")) return "Great Sphinx of Giza";
+  if (norm.includes("الاهرامات") || norm.includes("اهرام") || norm.includes("pyramids")) return "Giza pyramid complex";
+  if (norm.includes("رمسيس") || norm.includes("rameses") || norm.includes("ramses")) return "Ramesses II";
+  return null;
+}
+
+function expandWebImageQueries(cleanedQuery) {
+  const variants = [];
+  const addUnique = (v) => {
+    const s = String(v || "").trim();
+    if (s.length >= 2 && !variants.includes(s)) variants.push(s);
+  };
+  addUnique(cleanedQuery);
+  const alias = resolveWebEgyptologyImageAlias(cleanedQuery);
+  if (alias) addUnique(alias);
+  if (cleanedQuery.startsWith("ل") && !cleanedQuery.startsWith("لل") && cleanedQuery.length >= 4) {
+    addUnique(cleanedQuery.slice(1).trim());
+  }
+  const rolePrefixRe = /^(?:الملك|الملكة|الفرعون|الرئيس|الزعيم|الامير|الأمير|الاميرة|الأميرة|اللاعب|الكابتن|النجم|الفنان|الفنانة|الممثل|الممثلة|المطرب|المطربة|العالم|الدكتور|الدكتورة|دكتور|المهندس|الشيخ|الامام|الإمام|الشخص|king|queen|pharaoh|president|player|artist|doctor|dr\.?|sir)\s+/i;
+  for (const v of [...variants]) {
+    const stripped = v.replace(rolePrefixRe, "").trim();
+    if (stripped && stripped !== v) addUnique(stripped);
+  }
+  return variants;
+}
+
+function isAcceptableWebMediaUrl(url, mime, queryText = "") {
+  const lower = String(url || "").toLowerCase();
+  if (!lower.startsWith("https://") && !lower.startsWith("http://")) return false;
+  const path = lower.split("?")[0];
+  if (/\.(svg|pdf|djvu|ogg|ogv|webm|tif|tiff)$/i.test(path)) return false;
+  const m = String(mime || "").toLowerCase().trim();
+  if (m && !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(m)) return false;
+  const fileName = path.split("/").pop() || "";
+  const qLower = String(queryText || "").toLowerCase();
+  const wantsMapOrFlag = qLower.includes("خريطة") || qLower.includes("map") || qLower.includes("علم ") || qLower.includes("flag");
+  for (const bad of WEB_IMAGE_REJECTED_PATTERNS) {
+    if (wantsMapOrFlag && (bad.includes("map") || bad.includes("flag"))) continue;
+    if (fileName.includes(bad)) return false;
+  }
+  return true;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 5500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, mode: "cors" });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function scoreWebImageCandidate(title, extract, query, width, rankIdx = 5) {
+  const normTitle = normalizeWebImageArabic(title);
+  const normExtract = normalizeWebImageArabic(extract);
+  const normQuery = normalizeWebImageArabic(query);
+  const tokens = normQuery.split(" ").filter((t) => t.length >= 2);
+  let score = Math.max(1, 10 - rankIdx) * 2;
+  if (normQuery && normTitle.includes(normQuery)) score += 12;
+  for (const tok of tokens) {
+    if (normTitle.includes(tok)) score += 6;
+    if (normExtract.includes(tok)) score += 2.5;
+  }
+  if (width >= 600) score += 2;
+  return score;
+}
+
+async function queryWebWikipedia(query, wikiLang, byTitle = false) {
+  const enc = encodeURIComponent(query);
+  const apiUrl = byTitle
+    ? `https://${wikiLang}.wikipedia.org/w/api.php?action=query&titles=${enc}&redirects=1&prop=pageimages|extracts|info&piprop=original|thumbnail&pithumbsize=1080&inprop=url&exintro=1&explaintext=1&format=json&origin=*`
+    : `https://${wikiLang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${enc}&gsrlimit=5&prop=pageimages|extracts|info&piprop=original|thumbnail&pithumbsize=1080&inprop=url&exintro=1&explaintext=1&format=json&origin=*`;
+  const data = await fetchJsonWithTimeout(apiUrl, 5500);
+  const pages = data?.query?.pages;
+  if (!pages) return [];
+
+  const out = [];
+  for (const pageObj of Object.values(pages)) {
+    const title = String(pageObj?.title || "").trim();
+    if (!title) continue;
+    const thumb = pageObj?.thumbnail;
+    const orig = pageObj?.original;
+    const imageUrl = thumb?.source || orig?.source || "";
+    const width = Number(thumb?.width || orig?.width || 0);
+    const height = Number(thumb?.height || orig?.height || 0);
+    if (!imageUrl || (width > 0 && width < 150) || (height > 0 && height < 130)) continue;
+    const mime = /\.png/i.test(imageUrl) ? "image/png" : (/\.webp/i.test(imageUrl) ? "image/webp" : "image/jpeg");
+    if (!isAcceptableWebMediaUrl(imageUrl, mime, query)) continue;
+    const extract = String(pageObj?.extract || "").trim().slice(0, 420);
+    const pageUrl = String(pageObj?.fullurl || "").trim() || `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+    out.push({
+      title,
+      imageUrl,
+      pageUrl,
+      width,
+      height,
+      description: extract,
+      sourceName: wikiLang === "ar" ? "ويكيبيديا العربية" : "Wikipedia",
+      score: scoreWebImageCandidate(title, extract, query, width, Number(pageObj?.index || 8)) + (byTitle ? 10 : 0)
+    });
+  }
+  return out;
+}
+
+async function queryWebWikidataP18(query, lang) {
+  const enc = encodeURIComponent(query);
+  const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${enc}&language=${lang}&uselang=${lang}&type=item&limit=3&format=json&origin=*`;
+  const searchData = await fetchJsonWithTimeout(searchUrl, 5000);
+  const first = searchData?.search?.[0];
+  const qId = String(first?.id || "").trim();
+  if (!qId) return null;
+
+  const entityUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qId)}&props=claims&format=json&origin=*`;
+  const entityData = await fetchJsonWithTimeout(entityUrl, 5000);
+  const fileName = entityData?.entities?.[qId]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+  if (!fileName || typeof fileName !== "string") return null;
+
+  const imageUrl = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName.replace(/ /g, "_"))}?width=1080`;
+  const mime = /\.png$/i.test(fileName) ? "image/png" : (/\.webp$/i.test(fileName) ? "image/webp" : "image/jpeg");
+  if (!isAcceptableWebMediaUrl(imageUrl, mime, query)) return null;
+  return {
+    title: String(first?.label || query).trim(),
+    imageUrl,
+    pageUrl: `https://www.wikidata.org/wiki/${qId}`,
+    width: 1080,
+    height: 1080,
+    description: String(first?.description || "").trim(),
+    sourceName: lang === "ar" ? "ويكي بيانات (Wikidata)" : "Wikidata",
+    score: 20
+  };
+}
+
+async function queryWebWikimediaCommons(query) {
+  const enc = encodeURIComponent(query);
+  const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc}&gsrlimit=6&prop=imageinfo|info&iiprop=url|mime|size|extmetadata&iiurlwidth=1080&inprop=url&format=json&origin=*`;
+  const data = await fetchJsonWithTimeout(apiUrl, 5500);
+  const pages = data?.query?.pages;
+  if (!pages) return [];
+
+  const out = [];
+  for (const pageObj of Object.values(pages)) {
+    const fileTitle = String(pageObj?.title || "").replace(/^File:/i, "").trim();
+    const info = pageObj?.imageinfo?.[0];
+    if (!info) continue;
+    const imageUrl = info.thumburl || info.url || "";
+    const width = Number(info.thumbwidth || info.width || 0);
+    const height = Number(info.thumbheight || info.height || 0);
+    const mime = String(info.mime || "").toLowerCase();
+    if (!imageUrl || (width > 0 && width < 150) || (height > 0 && height < 130)) continue;
+    if (!isAcceptableWebMediaUrl(imageUrl, mime, query)) continue;
+    const rawDesc = String(info?.extmetadata?.ImageDescription?.value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 320);
+    out.push({
+      title: fileTitle.replace(/\.[^.]+$/, "").replace(/_/g, " "),
+      imageUrl,
+      pageUrl: String(pageObj?.fullurl || "").trim() || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(fileTitle.replace(/ /g, "_"))}`,
+      width,
+      height,
+      description: rawDesc,
+      sourceName: "Wikimedia Commons",
+      score: scoreWebImageCandidate(fileTitle, rawDesc, query, width, 4)
+    });
+  }
+  return out;
+}
+
+async function resolveSearchSubjectViaGemini(rawPrompt) {
+  const apiKey = extractGeminiApiKey(state.geminiApiKey);
+  if (!apiKey) return null;
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{
+          role: "user",
+          parts: [{
+            text: `Extract ONLY the exact Wikipedia article title (English or Arabic, 1-5 words, no quotes or extra words) for the person, monument, or thing requested here: "${rawPrompt}"`
+          }]
+        }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 24 }
+      })
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const txt = String(json?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/["'\n]/g, "").trim();
+    return txt.length >= 2 && txt.length <= 64 ? txt : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function preloadWebImage(url, timeoutMs = 4500) {
+  return new Promise((resolve) => {
+    if (typeof Image === "undefined") {
+      resolve(true);
+      return;
+    }
+    let settled = false;
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(false);
+      }
+    }, timeoutMs);
+    img.onload = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve((img.naturalWidth || 200) >= 80);
+      }
+    };
+    img.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    };
+    img.src = url;
+  });
+}
+
+async function fetchInternetImage(rawPrompt, bookHits = [], isAr = true) {
+  const cleaned = cleanWebImageQuery(rawPrompt);
+  const queries = expandWebImageQueries(cleaned);
+  if (queries.length === 0) {
+    return { isSuccess: false, cleanedQuery: cleaned || rawPrompt };
+  }
+
+  const collectForQueries = async (qList) => {
+    const candidates = [];
+    for (const q of qList.slice(0, 4)) {
+      const [arTitle, arSearch, enTitle, enSearch, wdAr, wdEn] = await Promise.all([
+        queryWebWikipedia(q, "ar", true),
+        queryWebWikipedia(q, "ar", false),
+        queryWebWikipedia(q, "en", true),
+        queryWebWikipedia(q, "en", false),
+        queryWebWikidataP18(q, "ar"),
+        queryWebWikidataP18(q, "en")
+      ]);
+      candidates.push(...arTitle, ...arSearch, ...enTitle, ...enSearch);
+      if (wdAr) candidates.push(wdAr);
+      if (wdEn) candidates.push(wdEn);
+      if (candidates.length < 3) {
+        candidates.push(...(await queryWebWikimediaCommons(q)));
+      }
+      if (candidates.length >= 4) break;
+    }
+    return candidates;
+  };
+
+  let candidates = await collectForQueries(queries);
+  if (candidates.length === 0) {
+    const geminiSubject = await resolveSearchSubjectViaGemini(rawPrompt);
+    if (geminiSubject) {
+      candidates = await collectForQueries([geminiSubject]);
+    }
+  }
+
+  const seenUrls = new Set();
+  const ranked = candidates
+    .filter((c) => {
+      if (!c?.imageUrl || seenUrls.has(c.imageUrl)) return false;
+      seenUrls.add(c.imageUrl);
+      return true;
+    })
+    .sort((a, b) => b.score - a.score);
+
+  for (const cand of ranked.slice(0, 5)) {
+    const ok = await preloadWebImage(cand.imageUrl, 4500);
+    if (!ok) continue;
+    const ragNote = bookHits?.[0]
+      ? (isAr
+          ? `\n\n📖 **ارتباط بالمرجع:** ${bookHits[0].bookTitle} (${bookHits[0].pageRange})\n${String(bookHits[0].content || "").slice(0, 220).trim()}`
+          : `\n\n📖 **Reference Match:** ${bookHits[0].bookTitle} (${bookHits[0].pageRange})`)
+      : "";
+    const captionText = isAr
+      ? `🖼️ **صورة من الإنترنت: ${cand.title}**\n📌 **المصدر:** ${cand.sourceName}${cand.description ? `\n\n${cand.description}` : ""}${ragNote}`
+      : `🖼️ **Image from the Web: ${cand.title}**\n📌 **Source:** ${cand.sourceName}${cand.description ? `\n\n${cand.description}` : ""}${ragNote}`;
+    const webSrc = { title: `🖼️ ${cand.sourceName}: ${cand.title}`, uri: cand.pageUrl };
+    const bookSrcs = (bookHits || []).slice(0, 2).map((h) => ({
+      title: `${h.bookTitle} • ${h.pageRange}`,
+      uri: `#book-${encodeURIComponent(h.bookId)}`
+    }));
+    return {
+      isSuccess: true,
+      imageUrl: cand.imageUrl,
+      pageUrl: cand.pageUrl,
+      title: cand.title,
+      sourceName: cand.sourceName,
+      captionText,
+      sources: [webSrc, ...bookSrcs]
+    };
+  }
+
+  return {
+    isSuccess: false,
+    cleanedQuery: cleaned || rawPrompt,
+    captionText: isAr
+      ? `لم أتمكن من العثور على صورة موثقة لـ «${cleaned || rawPrompt}» الآن. جرّب كتابة الاسم بوضوح (مثال: «وريني صورة توت عنخ آمون» أو «وريني صورة محمد صلاح») وتأكد من الاتصال بالإنترنت.`
+      : `I could not find a verified web image for "${cleaned || rawPrompt}" right now. Try writing the full name clearly and ensure you are online.`,
+    sources: (bookHits || []).slice(0, 2).map((h) => ({
+      title: `${h.bookTitle} • ${h.pageRange}`,
+      uri: `#book-${encodeURIComponent(h.bookId)}`
+    }))
+  };
+}
+
+function openWebImageLightbox(imageUrl, title = "", pageUrl = "", sourceName = "") {
+  if (!imageUrl || typeof document === "undefined") return;
+  document.getElementById("webFetchedImageLightbox")?.remove();
+  const isAr = state.lang === "ar";
+  const overlay = document.createElement("div");
+  overlay.id = "webFetchedImageLightbox";
+  overlay.className = "web-image-lightbox";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.innerHTML = `
+    <div class="web-image-lightbox-card liquid-glass">
+      <div class="web-image-lightbox-head">
+        <span class="web-image-lightbox-title">${escapeHtml(title || (isAr ? "معاينة الصورة" : "Image Preview"))}</span>
+        <button type="button" class="circle-btn web-lightbox-close" aria-label="Close">✕</button>
+      </div>
+      <div class="web-image-lightbox-body">
+        <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title || "Preview")}" referrerpolicy="no-referrer" />
+      </div>
+      <div class="web-image-lightbox-foot">
+        <span class="web-lightbox-source-badge">${escapeHtml(sourceName || "Web")}</span>
+        <div class="web-lightbox-actions">
+          ${pageUrl && /^https?:\/\//i.test(pageUrl) ? `<a class="msg-act-btn" href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer">🌐 ${isAr ? "المصدر" : "Source"}</a>` : ""}
+          <a class="msg-act-btn" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer">↗️ ${isAr ? "فتح الصورة" : "Open Full"}</a>
+        </div>
+      </div>
+    </div>
+  `;
+  const closeFn = () => {
+    document.removeEventListener("keydown", escHandler);
+    overlay.remove();
+  };
+  const escHandler = (ev) => {
+    if (ev.key === "Escape") closeFn();
+  };
+  document.addEventListener("keydown", escHandler);
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay || ev.target.closest(".web-lightbox-close")) closeFn();
+  });
+  document.body.appendChild(overlay);
+}
+
+// =========================================================================
 // Gemini API Live Streaming (Key OR Proxy) & Instant Book Synthesis
 // =========================================================================
 async function sendMessage(rawPrompt) {
@@ -1089,6 +1571,7 @@ async function sendMessage(rawPrompt) {
   const isDeepResearch = state.deepResearchMode;
   const attachedImg = state.attachedImageDataUrl;
   const attachedMime = state.attachedImageMime || "image/jpeg";
+  const wantsWebImage = isWebImageRequest(userText, Boolean(attachedImg));
 
   state.deepResearchMode = false;
   state.attachedImageDataUrl = null;
@@ -1123,9 +1606,11 @@ async function sendMessage(rawPrompt) {
     id: aiMsgId,
     sender: "AI",
     persona: state.gem,
-    text: isDeepResearch
-      ? (isAr ? "🔬 مسح المكتبة الأثرية وتجميع المصادر..." : "🔬 Scanning Egyptology library & sources...")
-      : (isAr ? "⚡ جارٍ التحضير..." : "⚡ Preparing reply..."),
+    text: wantsWebImage
+      ? (isAr ? "🔍 جارٍ البحث عن الصورة المطلوبة من الإنترنت..." : "🔍 Searching the internet for your requested image...")
+      : (isDeepResearch
+          ? (isAr ? "🔬 مسح المكتبة الأثرية وتجميع المصادر..." : "🔬 Scanning Egyptology library & sources...")
+          : (isAr ? "⚡ جارٍ التحضير..." : "⚡ Preparing reply...")),
     timestamp: now + 1,
     groundingSources: []
   };
@@ -1137,6 +1622,25 @@ async function sendMessage(rawPrompt) {
     const cfg = state.devConfig;
     const maxChunks = isDeepResearch ? Number(cfg.deepResearchMaxChunks || 24) : 4;
     const bookHits = retrieveBookPassages(userText, maxChunks, isDeepResearch ? 5 : 2);
+
+    if (wantsWebImage) {
+      const imgResult = await fetchInternetImage(userText, bookHits, isAr);
+      aiMsg.needsGuestOAuth = false;
+      const finalText = imgResult.captionText || "";
+      if (imgResult.isSuccess && imgResult.imageUrl) {
+        updateMessageFetchedImage(sid, aiMsgId, imgResult);
+      }
+      updateMessageText(sid, aiMsgId, finalText, true);
+      updateMessageSources(sid, aiMsgId, imgResult.sources || []);
+      persistSessionSnapshotToFirebase(sid);
+
+      if (state.autoSpeak && finalText) {
+        speakText(finalText.slice(0, 700), { messageId: aiMsgId });
+      } else {
+        playRamsesAnimation(["Explain_OpenHands", "Idle_Normal", "Idle"], { loop: true, targetIds: ["ramsesModelViewer"] });
+      }
+      return;
+    }
 
     if (isDeepResearch) {
       const distinctBooks = new Set(bookHits.map((b) => b.bookId)).size;
@@ -2026,6 +2530,30 @@ function updateMessageText(sid, msgId, newText, persistNow = true, markError = f
   }
 }
 
+function updateMessageFetchedImage(sid, msgId, imgResult) {
+  const arr = state.messagesBySession[sid] || [];
+  const target = arr.find((m) => m.id === msgId);
+  if (!target || !imgResult?.imageUrl) return;
+  target.fetchedImageUrl = imgResult.imageUrl;
+  target.fetchedImageTitle = imgResult.title || "";
+  target.fetchedImagePageUrl = imgResult.pageUrl || "";
+  target.fetchedImageSource = imgResult.sourceName || "";
+  saveJson(STORAGE_KEYS.MESSAGES, state.messagesBySession);
+  if (sid === state.currentSessionId) {
+    renderMessages();
+  }
+}
+
+function renderSourcesChipsHtml(sources) {
+  return (sources || []).slice(0, 10).map((s) => {
+    const uri = String(s?.uri || "").trim();
+    if (/^https?:\/\//i.test(uri)) {
+      return `<a class="source-chip source-chip-link" href="${escapeHtml(uri)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title)} ↗</a>`;
+    }
+    return `<span class="source-chip">📖 ${escapeHtml(s.title)}</span>`;
+  }).join("");
+}
+
 function updateMessageSources(sid, msgId, sources) {
   const arr = state.messagesBySession[sid] || [];
   const target = arr.find((m) => m.id === msgId);
@@ -2036,9 +2564,7 @@ function updateMessageSources(sid, msgId, sources) {
       const bubbles = document.querySelectorAll(`[data-msg-id="${msgId}"] .msg-bubble`);
       if (bubbles.length > 0 && sources && sources.length > 0) {
         const isAr = state.lang === "ar";
-        const chipsHtml = `<div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${
-          sources.slice(0, 10).map((s) => `<span class="source-chip">📖 ${escapeHtml(s.title)}</span>`).join("")
-        }</div>`;
+        const chipsHtml = `<div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${renderSourcesChipsHtml(sources)}</div>`;
         bubbles.forEach((bubble) => {
           let srcBox = bubble.querySelector(".sources-box");
           if (!srcBox) {
@@ -3196,12 +3722,25 @@ function buildMessageRowElement(m) {
   if (m.imageDataUrl) {
     inner += `<img class="msg-img-preview" src="${m.imageDataUrl}" alt="Attachment" />`;
   }
+  if (m.fetchedImageUrl && /^https?:\/\//i.test(m.fetchedImageUrl)) {
+    const altTxt = escapeHtml(m.fetchedImageTitle || (isAr ? "صورة من الإنترنت" : "Web image"));
+    const srcLabel = escapeHtml(m.fetchedImageSource || (isAr ? "الإنترنت" : "Web"));
+    const pageHref = m.fetchedImagePageUrl && /^https?:\/\//i.test(m.fetchedImagePageUrl)
+      ? `<a class="msg-fetched-img-btn" href="${escapeHtml(m.fetchedImagePageUrl)}" target="_blank" rel="noopener noreferrer">🌐 ${srcLabel}</a>`
+      : `<span class="msg-fetched-img-src">🌐 ${srcLabel}</span>`;
+    inner += `<div class="msg-fetched-img-card">
+      <img class="msg-fetched-img" src="${escapeHtml(m.fetchedImageUrl)}" alt="${altTxt}" loading="lazy" referrerpolicy="no-referrer" />
+      <div class="msg-fetched-img-bar">
+        ${pageHref}
+        <button class="msg-fetched-img-btn fetched-zoom-act" type="button">🔍 ${isAr ? "تكبير" : "Preview"}</button>
+        <a class="msg-fetched-img-btn" href="${escapeHtml(m.fetchedImageUrl)}" target="_blank" rel="noopener noreferrer">↗️ ${isAr ? "فتح" : "Open"}</a>
+      </div>
+    </div>`;
+  }
   inner += `<div class="msg-markdown-body">${renderMarkdownSafe(m.text)}</div>`;
 
   if (m.groundingSources && m.groundingSources.length > 0) {
-    inner += `<div class="sources-box"><div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${
-      m.groundingSources.slice(0, 10).map((s) => `<span class="source-chip">📖 ${escapeHtml(s.title)}</span>`).join("")
-    }</div></div>`;
+    inner += `<div class="sources-box"><div class="sources-title">${isAr ? "المصادر والمراجع:" : "Sources & Citations:"}</div><div class="sources-chips">${renderSourcesChipsHtml(m.groundingSources)}</div></div>`;
   }
 
   if (m.sender !== "USER") {
@@ -3215,6 +3754,18 @@ function buildMessageRowElement(m) {
   }
 
   bubble.innerHTML = inner;
+  const fetchedImgEl = bubble.querySelector(".msg-fetched-img");
+  if (fetchedImgEl && m.fetchedImageUrl) {
+    fetchedImgEl.addEventListener("click", () => {
+      openWebImageLightbox(m.fetchedImageUrl, m.fetchedImageTitle, m.fetchedImagePageUrl, m.fetchedImageSource);
+    });
+    fetchedImgEl.addEventListener("error", () => {
+      fetchedImgEl.closest(".msg-fetched-img-card")?.classList.add("hidden");
+    });
+  }
+  bubble.querySelector(".fetched-zoom-act")?.addEventListener("click", () => {
+    openWebImageLightbox(m.fetchedImageUrl, m.fetchedImageTitle, m.fetchedImagePageUrl, m.fetchedImageSource);
+  });
   bubble.querySelector(".speak-act")?.addEventListener("click", () => {
     const isCurrentlySpeakingThis = Boolean(
       activeSpeakingMessageId === m.id &&
@@ -4806,7 +5357,44 @@ function bindUI() {
     };
 
     try {
-      if (hasValidPersonalApiKey()) {
+      const liveCard = document.getElementById("liveTranscriptCard");
+      const existingLivePreview = document.getElementById("liveFetchedImagePreview");
+      if (existingLivePreview) existingLivePreview.remove();
+
+      if (!audioPayload && isWebImageRequest(effectivePrompt, att?.kind === "image")) {
+        if (transcriptEl) {
+          transcriptEl.textContent = isAr ? "🔍 جارٍ جلب الصورة من الإنترنت..." : "🔍 Fetching photo from the internet...";
+        }
+        const imgResult = await fetchInternetImage(effectivePrompt, bookHits, isAr);
+        if (myAbort.signal.aborted || !liveCallActive) {
+          isLiveTurnBusy = false;
+          return;
+        }
+        if (imgResult.isSuccess && imgResult.imageUrl) {
+          updateMessageFetchedImage(sid, aiMsgId, imgResult);
+          if (liveCard) {
+            const previewImg = document.createElement("img");
+            previewImg.id = "liveFetchedImagePreview";
+            previewImg.className = "live-fetched-img";
+            previewImg.src = imgResult.imageUrl;
+            previewImg.alt = imgResult.title || "";
+            previewImg.referrerPolicy = "no-referrer";
+            previewImg.addEventListener("click", () => {
+              openWebImageLightbox(imgResult.imageUrl, imgResult.title, imgResult.pageUrl, imgResult.sourceName);
+            });
+            liveCard.insertBefore(previewImg, transcriptEl || null);
+          }
+          finalReply = isAr
+            ? `أحضرت لك صورة ${imgResult.title} من الإنترنت (${imgResult.sourceName}) وعرضتها لك على الشاشة وفي المحادثة.`
+            : `I fetched an image of ${imgResult.title} from ${imgResult.sourceName} and displayed it on screen.`;
+        } else {
+          finalReply = imgResult.captionText;
+        }
+        lastLiveSpokenReply = finalReply;
+        if (transcriptEl) transcriptEl.textContent = finalReply;
+        updateMessageText(sid, aiMsgId, imgResult.captionText || finalReply, true);
+        updateMessageSources(sid, aiMsgId, imgResult.sources || []);
+      } else if (hasValidPersonalApiKey()) {
         finalReply = await streamGeminiResponse({
           prompt: effectivePrompt,
           history: historySnapshot,
@@ -4838,10 +5426,13 @@ function bindUI() {
         return;
       }
 
+      if (!finalReply) finalReply = "";
       lastLiveSpokenReply = finalReply;
       if (transcriptEl) transcriptEl.textContent = finalReply;
-      updateMessageText(sid, aiMsgId, finalReply, true);
-      updateMessageSources(sid, aiMsgId, bookHits.slice(0, 3));
+      if (!(!audioPayload && isWebImageRequest(effectivePrompt, att?.kind === "image"))) {
+        updateMessageText(sid, aiMsgId, finalReply, true);
+        updateMessageSources(sid, aiMsgId, bookHits.slice(0, 3));
+      }
 
       streamFinished = true;
       flushReadyStreamSpeech(finalReply, true);

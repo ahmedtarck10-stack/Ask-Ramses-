@@ -1544,4 +1544,52 @@ class RamsesFeaturesTest {
         }
         composeTestRule.waitForIdle()
     }
+
+    @Test
+    fun `Internet image request detection person query expansion and Wikidata P18 parsing work reliably`() {
+        assertTrue(com.example.data.api.GeminiApiClient.isImageGenerationRequest("وريني صورة الملك توت عنخ آمون"))
+        assertTrue(com.example.data.api.GeminiApiClient.isImageGenerationRequest("وريني صورة لمحمد صلاح من النت"))
+        assertTrue(com.example.data.api.GeminiApiClient.isImageGenerationRequest("عايز اشوف صورة لألبرت أينشتاين"))
+        assertTrue(com.example.data.api.GeminiApiClient.isImageGenerationRequest("صورة توت عنخ آمون"))
+        assertTrue(com.example.data.api.GeminiApiClient.isImageGenerationRequest("show me a photo of Cristiano Ronaldo"))
+        assertFalse(
+            com.example.data.api.GeminiApiClient.isImageGenerationRequest(
+                "حلل هذه الصورة",
+                hasAttachedImage = true
+            )
+        )
+
+        val tutQuery = com.example.service.VerifiedImageFetcher.cleanImageSearchQuery("وريني صورة الملك توت عنخ آمون")
+        assertTrue(tutQuery.contains("توت عنخ آمون"))
+        val tutVariants = com.example.service.VerifiedImageFetcher.expandSearchQueryVariants(tutQuery)
+        assertTrue(tutVariants.contains("توت عنخ آمون"))
+
+        val personQuery = com.example.service.VerifiedImageFetcher.cleanImageSearchQuery("وريني صورة لمحمد صلاح من النت")
+        val personVariants = com.example.service.VerifiedImageFetcher.expandSearchQueryVariants(personQuery)
+        assertTrue("Expected person name without leading lam in $personVariants", personVariants.contains("محمد صلاح"))
+
+        val wikidataJson = """
+            {
+              "entities": {
+                "Q12172": {
+                  "claims": {
+                    "P18": [
+                      {
+                        "mainsnak": {
+                          "datavalue": {
+                            "value": "Tutankhamun_Mask.jpg"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        assertEquals(
+            "Tutankhamun_Mask.jpg",
+            com.example.service.VerifiedImageFetcher.parseWikidataImageTitle(wikidataJson)
+        )
+    }
 }
